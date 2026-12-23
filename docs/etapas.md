@@ -8,7 +8,7 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 | 2 | Banco, acesso por pessoa e aprovação | Codex | 63 de 63 | 77 de 77 | aprovada em Postgres local, Supabase real conferido no essencial | sem versão até lá |
 | 3 | Leitura de comprovantes e aviso de duplicidade | Codex | 34 de 34 | 111 de 111 | aprovada também com IA e Supabase reais | sem versão até lá |
 | 4 | Telas de entrar, lançar e consultar | Antigravity | 26 de 26 | 146 de 146 | aprovada com Supabase simulado, falta celular real | sem versão até lá |
-| 5 | Início, aprovação e rateio | Antigravity | 6 de 6 | 167 de 167 | aprovada; regras de aprovação conferidas no Supabase real, falta celular real | sem versão até lá |
+| 5 | Início, aprovação e rateio | Antigravity | 6 de 6 | 168 de 168 | aprovada; regras de aprovação conferidas no Supabase real, falta celular real | sem versão até lá |
 
 ## Etapa 1: cálculo do rateio
 - **Verificação extra do líder:** 20.000 casos aleatórios, metade com 10 famílias, 23 pessoas e 16 pagantes. Em todos, as cotas somam o total, diferem em no máximo 1 centavo, os saldos somam zero e o acerto zera todas as famílias. Script avulso, fora do projeto.
@@ -53,3 +53,5 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - **Teste corrigido pelo líder:** o teste de toque duplo procurava o texto antigo do botão, que muda para "Aprovando...". O app estava certo.
 - **Conferido no Supabase real:** aprovar uma versão antiga não decide nada; autor não aprova nem edita aprovada; recusar, corrigir, reenviar e aprovar funcionam; só o administrador muda o aluguel.
 - **Fragilidades conhecidas:** o Antigravity encerrou sem relatório final; a verificação é toda do líder. Falta testar em celular real.
+- **Defeito real corrigido pelo líder:** Sair sem internet mostrava a tela de entrada, mas a sessão continuava salva no aparelho. Agora ela é apagada primeiro. Teste H em `tests/etapa4/rede.spec.ts`.
+- **Testes de tela intermitentes, causas eliminadas:** o defeito acima e o servidor de desenvolvimento, que recarregava a página quando o OneDrive tocava nos arquivos. Os testes agora usam o app montado. O commit `d199131` registrou o total antes da hora, com 2 falhas; vale este número.

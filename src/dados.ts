@@ -104,7 +104,8 @@ export const ROTULO_SITUACAO: Record<Situacao, string> = {
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'http://supabase.invalido'
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'chave-invalida'
 
-const supabase = createClient(supabaseUrl, supabaseAnonKey)
+const CHAVE_SESSAO = 'natal-sessao'
+const supabase = createClient(supabaseUrl, supabaseAnonKey, { auth: { storageKey: CHAVE_SESSAO } })
 
 type LinhaPessoa = {
   id: string
@@ -201,7 +202,9 @@ export async function entrarComCodigo(usuario: string, codigo: string): Promise<
 }
 
 export async function sairDaConta(): Promise<void> {
-  await supabase.auth.signOut()
+  // Apaga primeiro do aparelho: signOut mantém a sessão salva quando a rede falha.
+  localStorage.removeItem(CHAVE_SESSAO)
+  await supabase.auth.signOut({ scope: 'local' })
 }
 
 export async function listarFamilias(): Promise<Familia[]> {

@@ -290,3 +290,14 @@ test('G: cancelar após início de insert não apaga comprovante; 23505 com falh
   await nav.getByRole('button', { name: 'Lançar' }).click()
   await expect(page.getByRole('button', { name: 'Digitar sem comprovante' })).toBeVisible()
 })
+
+test('H: Sair sem internet apaga o acesso do aparelho', async ({ page }) => {
+  await instalarSupabaseFalso(page)
+  await fazerLoginNaTela(page)
+  await expect(page.getByRole('navigation')).toBeVisible()
+  await page.route('http://supabase.test/auth/v1/logout*', r => r.abort('failed'))
+  await page.getByRole('button', { name: 'Sair' }).click()
+  await expect(page.getByLabel('Usuário')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Usuário')).toBeVisible()
+})
