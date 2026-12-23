@@ -67,3 +67,11 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - Tema escuro com verde-limão. Até 1023 px, barra inferior com "+" central; a partir de 1024 px, menu lateral, detalhe ao lado da lista e rateio em tabela.
 - **Medido nos testes em 320, 375, 768, 1023, 1024, 1280 e 1920 px:** rolagem lateral, texto cortado, contraste, tamanho de letra e alvos de toque. Fotos conferidas em 320, 375 e 1280 px.
 - **Fragilidades conhecidas:** só testado no Edge; falta celular real e Safari. Soltar um arquivo fora da área de Lançar abre o arquivo no lugar do app. O autor do layout foi também o revisor: falta a revisão do Antigravity.
+
+## Tarefa 5d: Painel, visões e perfis; nome Natal 2026
+- **Feita pelo líder**, no lugar do Antigravity, sem cota. Testes: 7 de contas e 1 de tela novos; tudo junto: 188 de 188 (148 + 40).
+- Painel com as visões Casa, Família e Individual. Os avatares crescem de 44 para 84 e 144 px; tocar em um abre o perfil da pessoa.
+- **Contas conferidas:** a soma das parciais das pessoas dá zero e bate com o saldo de cada família.
+- **Previsão:** aluguel total + outros gastos lançados + média diária desde 24/12 pelos dias que faltam. Antes de 24/12 não há média, só o que já se conhece.
+- No celular, Aprovar saiu da barra e foi para o topo, para caber o Painel. Gastos por categoria saíram do Início e estão no Painel.
+- **Fragilidades conhecidas:** no primeiro dia a média usa só um dia, incompleto, e pode oscilar muito. Despesas recusadas não entram no gasto. Falta celular real e revisão independente.

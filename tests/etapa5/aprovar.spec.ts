@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
   fazerLoginNaTela,
   IDS,
@@ -76,6 +76,8 @@ function criarPendentesParaFila(): DespesaLinha[] {
   ]
 }
 
+const abaAprovar = (page: Page) => page.locator('.item-menu:visible').filter({ hasText: 'Aprovar' })
+
 test.describe('Tela Aprovar', () => {
   test('ordena da mais antiga à mais nova, exibe todos os dados, abre comprovante no toque, avisa duplicidade, aprova e exige motivo ao recusar', async ({ page }) => {
     const sb = await instalarSupabaseFalso(page)
@@ -83,7 +85,7 @@ test.describe('Tela Aprovar', () => {
 
     await fazerLoginNaTela(page, 'caio')
     const nav = page.getByRole('navigation', { name: 'Navegação principal' })
-    await nav.getByRole('button', { name: /Aprovar/ }).click()
+    await abaAprovar(page).click()
 
     // Erro e Tentar de novo
     const tentarDeNovo = page.getByRole('button', { name: 'Tentar de novo' })
@@ -97,8 +99,8 @@ test.describe('Tela Aprovar', () => {
     // Carrega fila ao entrar novamente na aba
     sb.despesas.push(...criarPendentesParaFila())
     await nav.getByRole('button', { name: 'Início' }).click()
-    await nav.getByRole('button', { name: /Aprovar/ }).click()
-    await expect(nav.getByRole('button', { name: /Aprovar/ })).toContainText('2')
+    await abaAprovar(page).click()
+    await expect(abaAprovar(page)).toContainText('2')
 
     const cartoes = page.getByTestId('item-aprovar')
     await expect(cartoes).toHaveCount(2)
@@ -137,7 +139,7 @@ test.describe('Tela Aprovar', () => {
     // Aprovar o primeiro envia filtro exato com id, situacao=pendente e atualizada_em original
     await primeiro.getByRole('button', { name: 'Aprovar' }).click()
     await expect(cartoes).toHaveCount(1)
-    await expect(nav.getByRole('button', { name: /Aprovar/ })).toContainText('1')
+    await expect(abaAprovar(page)).toContainText('1')
 
     expect(sb.patchesDespesas).toHaveLength(1)
     const urlAprovacao = new URL(sb.patchesDespesas[0]!.url)
@@ -167,7 +169,7 @@ test.describe('Tela Aprovar', () => {
 
     await restante.getByRole('button', { name: 'Confirmar recusa' }).click()
     await expect(page.getByText(/nenhuma despesa pendente/i)).toBeVisible()
-    await expect(nav.getByRole('button', { name: /Aprovar/ })).toContainText('0')
+    await expect(abaAprovar(page)).toContainText('0')
 
     const recusadaBanco = sb.despesas.find(d => d.id === '80000000-0000-4000-8000-000000000002')!
     expect(recusadaBanco.situacao).toBe('recusada')
@@ -213,7 +215,7 @@ test.describe('Tela Aprovar', () => {
 
     await fazerLoginNaTela(page, 'caio')
     const nav = page.getByRole('navigation', { name: 'Navegação principal' })
-    await nav.getByRole('button', { name: /Aprovar/ }).click()
+    await abaAprovar(page).click()
 
     const cartoes = page.getByTestId('item-aprovar')
     await expect(cartoes).toHaveCount(2)
@@ -287,7 +289,7 @@ test.describe('Tela Aprovar', () => {
       atualizada_em: '2026-12-23T10:00:00.000333+00:00',
     })
     await nav.getByRole('button', { name: 'Início' }).click()
-    await nav.getByRole('button', { name: /Aprovar/ }).click()
+    await abaAprovar(page).click()
     await expect(cartoes).toHaveCount(1)
 
     let abortarPrimeiraResposta = true
@@ -307,8 +309,8 @@ test.describe('Tela Aprovar', () => {
     await expect(page.getByRole('alert')).toBeVisible()
 
     await page.reload()
-    await expect(nav.getByRole('button', { name: /Aprovar/ })).toContainText('0')
-    await nav.getByRole('button', { name: /Aprovar/ }).click()
+    await expect(abaAprovar(page)).toContainText('0')
+    await abaAprovar(page).click()
     await expect(page.getByText(/nenhuma despesa pendente/i)).toBeVisible()
   })
 })

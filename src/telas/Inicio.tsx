@@ -1,16 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import {
-  CATEGORIAS,
-  listarDespesas,
-  listarFamilias,
-  listarPessoas,
-  obterConfiguracao,
-  ROTULO_SITUACAO,
-  salvarAluguelTotal,
-  type Despesa,
-  type Familia,
-  type Pessoa,
-} from '../dados.ts'
+import { useRef, useState, type FormEvent } from 'react'
+import { ROTULO_SITUACAO, salvarAluguelTotal, type Pessoa } from '../dados.ts'
+import { useDadosCasa } from '../dadosCasa.ts'
 import { formatarData, formatarReais, lerReais } from '../formato.ts'
 import { Icone } from '../Icone.tsx'
 import { calcularRateio } from '../rateio.ts'
@@ -22,13 +12,6 @@ type Props = {
   aoAbrirAcao: (acao: keyof AcoesLancar) => void
   aoVerDespesas: () => void
   aoSincronizarPendentes: (qtd: number) => void
-}
-
-type DadosInicio = {
-  familias: Familia[]
-  pessoas: Pessoa[]
-  despesas: Despesa[]
-  aluguelTotalCentavos: number | null
 }
 
 const ACOES = [
@@ -44,66 +27,17 @@ export function Inicio({
   aoVerDespesas,
   aoSincronizarPendentes,
 }: Props) {
-  const [dados, setDados] = useState<DadosInicio | null>(null)
-  const [carregando, setCarregando] = useState(true)
-  const [erro, setErro] = useState<string | null>(null)
+  const { dados, erro, recarregar, definirAluguelTotal } = useDadosCasa(
+    sinalAtualizacao,
+    aoSincronizarPendentes,
+  )
 
   const [editandoAluguel, setEditandoAluguel] = useState(false)
   const [textoAluguel, setTextoAluguel] = useState('')
   const [salvandoAluguel, setSalvandoAluguel] = useState(false)
   const [erroAluguel, setErroAluguel] = useState<string | null>(null)
 
-  const pedidoRef = useRef(0)
-  const sinalAnteriorRef = useRef(sinalAtualizacao)
   const salvandoAluguelRef = useRef(false)
-
-  const carregar = useCallback(
-    async (mostrarCarregando: boolean) => {
-      const pedido = ++pedidoRef.current
-      if (mostrarCarregando) {
-        setCarregando(true)
-      }
-      setErro(null)
-      try {
-        const [familias, pessoas, despesas, config] = await Promise.all([
-          listarFamilias(),
-          listarPessoas(),
-          listarDespesas(),
-          obterConfiguracao(),
-        ])
-        if (pedidoRef.current !== pedido) return
-        setDados({
-          familias,
-          pessoas,
-          despesas,
-          aluguelTotalCentavos: config.aluguelTotalCentavos,
-        })
-        aoSincronizarPendentes(despesas.filter(d => d.situacao === 'pendente').length)
-      } catch (falha) {
-        if (pedidoRef.current !== pedido) return
-        if (mostrarCarregando) {
-          setErro(
-            falha instanceof Error ? falha.message : 'Não foi possível carregar o resumo da casa.',
-          )
-        }
-      } finally {
-        if (pedidoRef.current === pedido && mostrarCarregando) {
-          setCarregando(false)
-        }
-      }
-    },
-    [aoSincronizarPendentes],
-  )
-
-  useEffect(() => {
-    void carregar(true)
-  }, [carregar])
-
-  useEffect(() => {
-    if (sinalAnteriorRef.current === sinalAtualizacao) return
-    sinalAnteriorRef.current = sinalAtualizacao
-    void carregar(dados === null && erro !== null)
-  }, [sinalAtualizacao, carregar, dados, erro])
 
   function abrirEdicaoAluguel() {
     setErroAluguel(null)
@@ -130,7 +64,7 @@ export function Inicio({
     setSalvandoAluguel(true)
     try {
       const salvo = await salvarAluguelTotal(centavos)
-      setDados(atual => (atual ? { ...atual, aluguelTotalCentavos: salvo } : atual))
+      definirAluguelTotal(salvo)
       setEditandoAluguel(false)
     } catch (falha) {
       setErroAluguel(
@@ -142,14 +76,6 @@ export function Inicio({
     }
   }
 
-  if (carregando && !dados) {
-    return (
-      <div className="caixa-estado" role="status">
-        <p>Carregando resumo...</p>
-      </div>
-    )
-  }
-
   if (erro && !dados) {
     return (
       <div className="caixa-estado">
@@ -159,7 +85,7 @@ export function Inicio({
         <button
           type="button"
           className="botao botao-primario"
-          onClick={() => void carregar(true)}
+          onClick={recarregar}
         >
           Tentar de novo
         </button>
@@ -167,7 +93,13 @@ export function Inicio({
     )
   }
 
-  if (!dados) return null
+  if (!dados) {
+    return (
+      <div className="caixa-estado" role="status">
+        <p>Carregando resumo...</p>
+      </div>
+    )
+  }
 
   const aprovadas = dados.despesas.filter(d => d.situacao === 'aprovada')
   const pendentes = dados.despesas.filter(d => d.situacao === 'pendente')
@@ -192,15 +124,6 @@ export function Inicio({
   const resumoMinhaFamilia =
     rateio?.familias.find(f => f.familiaId === euAtual.familiaId) ?? null
 
-  const gastos = CATEGORIAS.map(c => ({
-    ...c,
-    centavos: aprovadas
-      .filter(d => d.categoria === c.valor)
-      .reduce((soma, d) => soma + d.valorCentavos, 0),
-  }))
-    .filter(c => c.centavos > 0)
-    .sort((a, b) => b.centavos - a.centavos)
-  const maiorGasto = gastos[0]?.centavos ?? 0
   const nomes = new Map(dados.pessoas.map(p => [p.id, p.nome]))
   const saldo = resumoMinhaFamilia?.saldoCentavos ?? 0
 
@@ -349,22 +272,6 @@ export function Inicio({
           </div>
         </div>
       </div>
-
-      {gastos.length > 0 && (
-        <div className="cartao" data-testid="painel-categorias">
-          <h3 className="titulo-secao">Aprovado por categoria</h3>
-          <ul className="lista-limpa">
-            {gastos.map(c => (
-              <li key={c.valor} className="gasto-categoria">
-                <span>{c.rotulo}</span> <strong>{formatarReais(c.centavos)}</strong>
-                <span className="barra-gasto" aria-hidden="true">
-                  <span style={{ width: `${(100 * c.centavos) / maiorGasto}%` }} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       <div className="cartao" data-testid="painel-ultimas">
         <div className="linha-titulo">

@@ -4,7 +4,9 @@ import { criarPngFicticio, fazerLoginNaTela, IDS, instalarSupabaseFalso, sairNaT
 type Falso = Awaited<ReturnType<typeof instalarSupabaseFalso>>
 const LARGURAS = [320, 375, 768, 1023, 1024, 1280, 1920]
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navegação principal' })
-const irPara = (page: Page, nome: string) => nav(page).getByRole('button', { name: nome }).click()
+// Aprovar fica no topo do celular e no menu lateral do computador
+const item = (page: Page, nome: string) => page.locator('.item-menu:visible').filter({ hasText: nome })
+const irPara = (page: Page, nome: string) => item(page, nome).click()
 
 function semear(s: Falso) {
   s.configuracao[0]!.aluguel_total_centavos = 400_000
@@ -90,9 +92,9 @@ for (const largura of LARGURAS) {
       await expect(page.getByRole('button', { name: 'Abrir perfil' })).toBeVisible()
     }
 
-    for (const aba of ['Início', 'Despesas', 'Lançar', 'Rateio', 'Aprovar']) {
+    for (const aba of ['Início', 'Painel', 'Lançar', 'Despesas', 'Rateio', 'Aprovar']) {
       await irPara(page, aba)
-      await expect(nav(page).getByRole('button', { name: aba })).toHaveAttribute('aria-current', 'page')
+      await expect(item(page, aba)).toHaveAttribute('aria-current', 'page')
       await expect(page.getByText(/^Carregando/)).toHaveCount(0)
       expect(await problemas(page), aba).toEqual([])
       const ultimo = page.locator('main section:visible').last()
@@ -104,6 +106,12 @@ for (const largura of LARGURAS) {
         await page.getByRole('button', { name: 'Digitar sem comprovante' }).click()
         expect(await problemas(page), 'formulário').toEqual([])
       }
+      if (aba === 'Painel') {
+        for (const visao of ['Família', 'Individual']) {
+          await page.getByRole('button', { name: visao, exact: true }).click()
+          expect(await problemas(page), visao).toEqual([])
+        }
+      }
     }
     await irPara(page, 'Despesas')
     await page.getByTestId('item-despesa').filter({ hasText: 'Gelo' }).click()
@@ -113,25 +121,23 @@ for (const largura of LARGURAS) {
   })
 }
 
-test('perfil mostra pessoa e família, e permite sair; não-administrador tem Perfil na barra', async ({ page }) => {
+test('perfil mostra pessoa e família, e permite sair; o avatar do topo abre o Perfil', async ({ page }) => {
   await instalarSupabaseFalso(page)
   await fazerLoginNaTela(page)
-  await irPara(page, 'Perfil')
+  await page.getByRole('button', { name: 'Abrir perfil' }).click()
   await expect(page.getByRole('heading', { name: 'Bia Araújo' })).toBeVisible()
   await expect(page.getByText('Família Mar')).toBeVisible()
   await sairNaTela(page)
   await expect(page.getByLabel('Usuário')).toBeVisible()
 })
 
-test('Início: ações rápidas, progresso do aluguel, categorias e últimas despesas com dados reais', async ({ page }) => {
+test('Início: ações rápidas, progresso do aluguel e últimas despesas com dados reais', async ({ page }) => {
   const s = await instalarSupabaseFalso(page)
   semear(s)
   await fazerLoginNaTela(page)
 
   await expect(page.getByRole('progressbar', { name: 'Aluguel pago' })).toHaveAttribute('value', '100000')
   await expect(page.getByRole('progressbar', { name: 'Aluguel pago' })).toHaveAttribute('max', '400000')
-  const categorias = page.getByTestId('painel-categorias')
-  await expect(categorias.getByRole('listitem')).toHaveText([/Aluguel.*1\.000,00/, /Alimentação.*300,00/, /Decoração.*100,00/])
   const ultimas = page.getByTestId('painel-ultimas')
   await expect(ultimas.getByRole('listitem')).toHaveCount(5)
   await expect(ultimas.getByRole('listitem').first()).toContainText('Pão')
@@ -164,21 +170,21 @@ test('computador: detalhe ao lado da lista, edição protegida, tabela no rateio
   await fazerLoginNaTela(page)
 
   await irPara(page, 'Despesas')
-  const item = (nome: string) => page.getByTestId('item-despesa').filter({ hasText: nome })
-  await item('Carvão').focus()
+  const despesa = (nome: string) => page.getByTestId('item-despesa').filter({ hasText: nome })
+  await despesa('Carvão').focus()
   await page.keyboard.press('Enter')
   const detalhe = page.getByRole('region', { name: 'Carvão' })
   await expect(detalhe).toBeVisible()
-  expect((await detalhe.boundingBox())!.x).toBeGreaterThan((await item('Carvão').boundingBox())!.x + 200)
+  expect((await detalhe.boundingBox())!.x).toBeGreaterThan((await despesa('Carvão').boundingBox())!.x + 200)
   await page.getByRole('button', { name: 'Editar' }).click()
   await page.getByLabel('Descrição').fill('Carvão vegetal')
-  await expect(item('Pão')).toBeDisabled()
+  await expect(despesa('Pão')).toBeDisabled()
   // Mudar a largura da janela no meio da edição não apaga o que foi digitado
   await page.setViewportSize({ width: 800, height: 800 })
   await expect(page.getByLabel('Descrição')).toHaveValue('Carvão vegetal')
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.getByRole('button', { name: 'Salvar' }).click()
-  await expect(item('Carvão vegetal')).toBeEnabled()
+  await expect(despesa('Carvão vegetal')).toBeEnabled()
 
   await irPara(page, 'Rateio')
   const tabela = page.getByRole('table', { name: 'Por família' })

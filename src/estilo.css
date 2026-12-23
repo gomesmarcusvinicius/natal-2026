@@ -5,6 +5,7 @@
   --interno: #2a2c39;
   --contorno: #7d8296;
   --divisoria: #343746;
+  --selecionado: #474b5e;
   --texto: #ffffff;
   --texto-suave: #a9adbb;
   --limao: #c4ff1a;
@@ -212,8 +213,135 @@ p {
   text-align: center;
 }
 
-.so-largo {
+.so-largo,
+.item-menu.so-largo {
   display: none;
+}
+
+/* Aprovar fica no topo do celular, com o contador ao lado do texto */
+.item-topo {
+  flex: none;
+  flex-direction: row;
+  max-width: none;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 14px;
+  gap: 8px;
+  font-size: 1rem;
+  border-radius: 22px;
+  background-color: var(--cartao);
+}
+
+.item-topo .icone {
+  display: none;
+}
+
+.item-topo .contador-menu {
+  position: static;
+}
+
+/* Painel: a visão escolhida muda o tamanho dos mesmos avatares */
+
+.seletor-visao {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 26px;
+  background-color: var(--cartao);
+}
+
+.seletor-visao button {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 22px;
+  font-weight: 600;
+  color: var(--texto-suave);
+  background-color: var(--cartao);
+}
+
+.seletor-visao [aria-pressed='true'] {
+  color: var(--texto);
+  background-color: var(--selecionado);
+}
+
+.avatares {
+  --lado: 44px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.avatares-familia {
+  --lado: 84px;
+  gap: 16px;
+}
+
+.avatares-individual {
+  --lado: 144px;
+}
+
+.avatares li:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 140px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.avatares-individual li:not([hidden]) {
+  max-width: none;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.avatares button {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+
+.avatares .avatar {
+  width: var(--lado);
+  height: var(--lado);
+  font-size: max(1rem, calc(var(--lado) * 0.34));
+  background-color: hsl(var(--matiz) 75% 80%);
+  transition: width 0.35s ease, height 0.35s ease, font-size 0.35s ease;
+}
+
+.barra-situacao {
+  display: flex;
+  gap: 3px;
+  height: 14px;
+  margin-bottom: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.barra-situacao > span {
+  min-width: 6px;
+  background-color: currentColor;
+}
+
+.resumo-grafico {
+  margin-bottom: 14px;
+  font-weight: 600;
+}
+
+.nota-final {
+  margin-top: 14px;
+}
+
+.cartao > p + .grade-detalhe {
+  margin-top: 14px;
 }
 
 /* Blocos */
@@ -325,6 +453,7 @@ p {
 .pilha,
 .pilha-botoes,
 .grade-inicio,
+.grade-cartoes,
 .grade-aprovar {
   display: flex;
   flex-direction: column;
@@ -716,7 +845,10 @@ thead th {
     display: revert;
   }
 
-  .so-estreito,
+  .item-menu.so-largo {
+    display: flex;
+  }
+
   .com-menu > .cabecalho {
     display: none;
   }
@@ -808,13 +940,15 @@ thead th {
     grid-column: 1 / -1;
   }
 
-  .grade-inicio {
+  .grade-inicio,
+  .grade-cartoes {
     display: block;
     columns: 2;
     column-gap: 20px;
   }
 
-  .grade-inicio > * {
+  .grade-inicio > *,
+  .grade-cartoes > * {
     break-inside: avoid;
     margin-bottom: 20px;
   }

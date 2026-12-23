@@ -15,9 +15,10 @@ import { Entrar } from './telas/Entrar.tsx'
 import { Inicio } from './telas/Inicio.tsx'
 import { Lancar, type AcoesLancar } from './telas/Lancar.tsx'
 import { Avatar, Perfil } from './telas/Perfil.tsx'
+import { Painel } from './telas/Painel.tsx'
 import { Rateio } from './telas/Rateio.tsx'
 
-type Aba = 'inicio' | 'lancar' | 'despesas' | 'rateio' | 'aprovar' | 'perfil'
+type Aba = 'inicio' | 'painel' | 'lancar' | 'despesas' | 'rateio' | 'aprovar' | 'perfil'
 
 export function App() {
   const [verificandoSessao, setVerificandoSessao] = useState(true)
@@ -178,8 +179,9 @@ export function App() {
       <header className="cabecalho">
         <h1 className="marca">
           <Icone nome="estrela" />
-          Natal na Praia
+          Natal 2026
         </h1>
+        {mostrarMenu && eu.admin && itemMenu('aprovar', 'Aprovar', 'aprovar', 'item-topo')}
         {mostrarMenu ? (
           <button
             type="button"
@@ -200,15 +202,14 @@ export function App() {
         <nav className="menu" aria-label="Navegação principal">
           <p className="marca so-largo">
             <Icone nome="estrela" />
-            Natal na Praia
+            Natal 2026
           </p>
           {itemMenu('inicio', 'Início', 'inicio')}
-          {itemMenu('despesas', 'Despesas', 'despesas')}
+          {itemMenu('painel', 'Painel', 'painel')}
           {itemMenu('lancar', 'Lançar', 'mais', 'item-lancar')}
+          {itemMenu('despesas', 'Despesas', 'despesas')}
           {itemMenu('rateio', 'Rateio', 'rateio')}
-          {eu.admin
-            ? itemMenu('aprovar', 'Aprovar', 'aprovar')
-            : itemMenu('perfil', 'Perfil', 'perfil', 'so-estreito')}
+          {eu.admin && itemMenu('aprovar', 'Aprovar', 'aprovar', 'so-largo')}
           <div className="menu-pessoa so-largo">
             <Avatar nome={eu.nome} />
             <span className="menu-nome">{eu.nome}</span>
@@ -249,6 +250,14 @@ export function App() {
                 sinalAtualizacao={sinalAtualizacao}
                 aoAbrirAcao={abrirAcaoRapida}
                 aoVerDespesas={() => irParaAba('despesas')}
+                aoSincronizarPendentes={setQtdPendentes}
+              />
+            )}
+
+            {abaEfetiva === 'painel' && (
+              <Painel
+                eu={eu}
+                sinalAtualizacao={sinalAtualizacao}
                 aoSincronizarPendentes={setQtdPendentes}
               />
             )}

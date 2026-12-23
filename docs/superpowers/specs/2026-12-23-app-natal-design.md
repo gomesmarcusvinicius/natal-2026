@@ -91,6 +91,7 @@ Exemplo da exceção: 16 pagantes, R$ 1.600,00 em despesas gerais e R$ 170,00 la
 
 1. **Entrar**
 2. **Início:** total aprovado, total pendente, aluguel pago e a pagar, custo e saldo da minha família, escrito como "a receber" ou "a pagar". Avisa se não houver pagantes.
+   **Painel (acrescentado em 23/12):** visões Casa, Família e Individual; situação das despesas, gastos por dia e por categoria, previsão até 27/12 e perfil de cada pessoa (lançado, pago e parcial do rateio).
 3. **Lançar:** três botões separados (câmera, arquivo ou PDF, digitar), leitura com limite de 20 segundos e opção de pular, conferência, envio.
 4. **Despesas:** lista com filtro por situação; detalhe com motivo da recusa e, conforme a situação e quem está vendo, editar, trocar comprovante, excluir ou reenviar.
 5. **Aprovar** (só administrador): fila de pendentes com comprovante (foto com ampliação, PDF em nova aba), dados, aviso de duplicidade, aprovar ou recusar.

@@ -1,6 +1,7 @@
 const TRACOS = {
   inicio: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
   despesas: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  painel: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
   mais: 'M12 5v14M5 12h14',
   rateio: 'M12 3a9 9 0 1 0 9 9h-9zM16 3.5A9 9 0 0 1 20.5 8H16z',
   aprovar: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12l3 3 5-6',

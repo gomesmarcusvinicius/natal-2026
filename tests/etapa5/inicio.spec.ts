@@ -92,7 +92,7 @@ test.describe('Tela Início e navegação por abas', () => {
     await expect(nav.getByRole('button', { name: 'Lançar' })).toBeVisible()
     await expect(nav.getByRole('button', { name: 'Despesas' })).toBeVisible()
     await expect(nav.getByRole('button', { name: 'Rateio' })).toBeVisible()
-    await expect(nav.getByRole('button', { name: /Aprovar/i })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Aprovar/i })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: /Aprovar/i })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /total do aluguel/i })).toHaveCount(0)
 
@@ -111,12 +111,13 @@ test.describe('Tela Início e navegação por abas', () => {
 
     // 2. Administrador (Caio) em 320 px: 5 abas com contador de pendentes (2), >= 14 px nas abas, >= 16 px fora, alvo >= 44 px e sem rolagem lateral
     await fazerLoginNaTela(page, 'caio')
-    const abaAprovar = nav.getByRole('button', { name: /Aprovar/ })
+    const abas = page.locator('.item-menu:visible')
+    const abaAprovar = abas.filter({ hasText: 'Aprovar' })
     await expect(abaAprovar).toBeVisible()
     await expect(abaAprovar).toContainText('2')
 
     for (const nomeAba of ['Início', 'Rateio', 'Aprovar'] as const) {
-      await nav.getByRole('button', { name: new RegExp(nomeAba) }).click()
+      await abas.filter({ hasText: nomeAba }).click()
       const medidas = await verificarMedidas320(page)
       expect(medidas.rolagemOk).toBe(true)
       expect(medidas.menorFonteAbas).toBeGreaterThanOrEqual(14)
