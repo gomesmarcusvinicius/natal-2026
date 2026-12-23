@@ -159,6 +159,7 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
 
   const [anexoPath, setAnexoPath] = useState<string | null>(null)
   const [avisoLeitura, setAvisoLeitura] = useState<string | null>(null)
+  const [pagadorLido, setPagadorLido] = useState<string | null>(null)
 
   const [valor, setValor] = useState('')
   const [data, setData] = useState('')
@@ -209,6 +210,7 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
     setDescricao('')
     setCategoria('')
     setPagoPorId(eu.id)
+    setPagadorLido(null)
     setTipoDocumento(comComprovante ? '' : 'sem_comprovante')
     setErroFormulario(null)
     setParecidas([])
@@ -271,6 +273,7 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
       if (leitura.descricao) setDescricao(leitura.descricao)
       setCategoria(leitura.categoria ?? '')
       setTipoDocumento(leitura.tipoDocumento ?? '')
+      setPagadorLido(leitura.pagador)
 
       const nadaLido =
         leitura.valorCentavos === null &&
@@ -278,7 +281,13 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
         !leitura.descricao &&
         !leitura.categoria &&
         !leitura.tipoDocumento
-      if (nadaLido) {
+      if (leitura.somenteMarcados) {
+        setAvisoLeitura(
+          leitura.valorCentavos === null
+            ? 'Há itens marcados à mão, mas não deu para somar. Preencha o valor.'
+            : 'Somamos só os itens marcados à mão na nota. Confira o valor.',
+        )
+      } else if (nadaLido) {
         setAvisoLeitura('Não foi possível identificar os dados no comprovante. Preencha os campos abaixo.')
       }
       setModo('formulario')
@@ -399,10 +408,7 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
         const encontradas = ativas.filter(
           d =>
             d.id !== idFormularioRef.current &&
-            saoParecidas(
-              { valorCentavos: dados.valorCentavos, data: dados.data },
-              { valorCentavos: d.valorCentavos, data: d.data },
-            ),
+            saoParecidas(dados, d),
         )
         if (encontradas.length > 0) {
           setParecidas(encontradas)
@@ -612,7 +618,10 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
           <select
             id="campo-categoria"
             value={categoria}
-            onChange={e => setCategoria(e.target.value as Categoria | '')}
+            onChange={e => {
+              setCategoria(e.target.value as Categoria | '')
+              setParecidas([])
+            }}
             disabled={salvando}
           >
             <option value="">Escolha uma categoria</option>
@@ -629,8 +638,12 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
           <select
             id="campo-quem-pagou"
             value={pagoPorId}
-            onChange={e => setPagoPorId(e.target.value)}
+            onChange={e => {
+              setPagoPorId(e.target.value)
+              setParecidas([])
+            }}
             disabled={salvando}
+            aria-describedby={pagadorLido ? 'aviso-pagador-lido' : undefined}
           >
             {opcoesPessoas.map(p => (
               <option key={p.id} value={p.id}>
@@ -638,6 +651,11 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
               </option>
             ))}
           </select>
+          {pagadorLido && (
+            <div id="aviso-pagador-lido" className="alerta-aviso">
+              No comprovante: Pix enviado por {pagadorLido}. Confira quem pagou.
+            </div>
+          )}
         </div>
 
         <div className="campo">

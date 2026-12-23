@@ -55,3 +55,9 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - **Fragilidades conhecidas:** o Antigravity encerrou sem relatório final; a verificação é toda do líder. Falta testar em celular real.
 - **Defeito real corrigido pelo líder:** Sair sem internet mostrava a tela de entrada, mas a sessão continuava salva no aparelho. Agora ela é apagada primeiro. Teste H em `tests/etapa4/rede.spec.ts`.
 - **Testes de tela intermitentes, causas eliminadas:** o defeito acima e o servidor de desenvolvimento, que recarregava a página quando o OneDrive tocava nos arquivos. Os testes agora usam o app montado. O commit `d199131` registrou o total antes da hora, com 2 falhas; vale este número.
+
+## Tarefa 5b, parte das telas: avisos no lançamento
+- **Feita pelo líder**, porque a cota do Antigravity acabou no meio da noite. Testes: 2 de 2; tudo junto: 170 de 170.
+- Lançar mostra quem enviou o Pix, sem escolher a pessoa, e avisa quando o valor é só dos itens marcados.
+- Aluguel de mesmo valor pago por pessoas diferentes não gera aviso de duplicidade. Mudar categoria ou pagador desfaz o aviso antigo.
+- **Fragilidade conhecida:** a leitura real foi conferida na função; estes avisos foram testados só com o servidor simulado.

@@ -50,6 +50,8 @@ export type LeituraResposta = {
   data: string | null
   descricao: string | null
   categoria: Exclude<CategoriaBanco, 'outros'> | null
+  pagador?: string | null
+  somenteMarcados?: boolean
 }
 
 export const IDS = {

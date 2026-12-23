@@ -297,10 +297,7 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
         const encontradas = ativas.filter(
           d =>
             d.id !== selecionada.id &&
-            saoParecidas(
-              { valorCentavos, data },
-              { valorCentavos: d.valorCentavos, data: d.data },
-            ),
+            saoParecidas({ valorCentavos, data, categoria, pagoPorId }, d),
         )
         if (encontradas.length > 0) {
           setParecidas(encontradas)
@@ -455,7 +452,10 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
             <select
               id="edicao-categoria"
               value={categoria}
-              onChange={e => setCategoria(e.target.value as Categoria | '')}
+              onChange={e => {
+                setCategoria(e.target.value as Categoria | '')
+                setParecidas([])
+              }}
               disabled={ocupadoAcao}
             >
               <option value="">Escolha uma categoria</option>
@@ -472,7 +472,10 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
             <select
               id="edicao-quem-pagou"
               value={pagoPorId}
-              onChange={e => setPagoPorId(e.target.value)}
+              onChange={e => {
+                setPagoPorId(e.target.value)
+                setParecidas([])
+              }}
               disabled={ocupadoAcao}
             >
               {opcoesPessoas.map(p => (

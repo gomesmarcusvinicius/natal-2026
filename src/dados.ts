@@ -50,6 +50,8 @@ export type LeituraComprovante = {
   data: string | null
   descricao: string | null
   categoria: Exclude<Categoria, 'outros'> | null
+  pagador: string | null
+  somenteMarcados: boolean
 }
 
 export type Sessao = { authId: string }
