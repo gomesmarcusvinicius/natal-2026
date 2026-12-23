@@ -1,0 +1,335 @@
+import { createClient } from '@supabase/supabase-js'
+import { emailDoUsuario, normalizarUsuario } from './usuario.ts'
+
+export type Situacao = 'pendente' | 'aprovada' | 'recusada'
+export type Categoria =
+  | 'aluguel'
+  | 'alimentacao'
+  | 'decoracao'
+  | 'transporte'
+  | 'casa_limpeza'
+  | 'lazer'
+  | 'outros'
+export type TipoDocumento = 'nota' | 'pix' | 'sem_comprovante'
+
+export type Pessoa = {
+  id: string
+  authId: string | null
+  nome: string
+  familiaId: string
+  pagante: boolean
+  admin: boolean
+}
+
+export type Despesa = {
+  id: string
+  autorId: string
+  pagoPorId: string
+  valorCentavos: number
+  data: string
+  descricao: string
+  categoria: Categoria
+  tipoDocumento: TipoDocumento
+  anexoPath: string | null
+  situacao: Situacao
+  motivoRecusa: string | null
+  decididaEm: string | null
+  criadaEm: string
+  atualizadaEm: string
+}
+
+export type LeituraComprovante = {
+  tipoDocumento: 'nota' | 'pix' | null
+  valorCentavos: number | null
+  data: string | null
+  descricao: string | null
+  categoria: Exclude<Categoria, 'outros'> | null
+}
+
+export type Sessao = { authId: string }
+
+export type NovaDespesa = {
+  id: string
+  pagoPorId: string
+  valorCentavos: number
+  data: string
+  descricao: string
+  categoria: Categoria
+  tipoDocumento: TipoDocumento
+  anexoPath: string | null
+}
+
+export type AtualizacaoDespesa = Omit<NovaDespesa, 'id'> & {
+  reenviar?: boolean
+}
+
+export const CATEGORIAS: readonly { valor: Categoria; rotulo: string }[] = [
+  { valor: 'aluguel', rotulo: 'Aluguel' },
+  { valor: 'alimentacao', rotulo: 'Alimentação' },
+  { valor: 'decoracao', rotulo: 'Decoração' },
+  { valor: 'transporte', rotulo: 'Transporte' },
+  { valor: 'casa_limpeza', rotulo: 'Casa e limpeza' },
+  { valor: 'lazer', rotulo: 'Lazer' },
+  { valor: 'outros', rotulo: 'Outros' },
+]
+
+export const ROTULO_CATEGORIA: Record<Categoria, string> = {
+  aluguel: 'Aluguel',
+  alimentacao: 'Alimentação',
+  decoracao: 'Decoração',
+  transporte: 'Transporte',
+  casa_limpeza: 'Casa e limpeza',
+  lazer: 'Lazer',
+  outros: 'Outros',
+}
+
+export const ROTULO_TIPO_DOCUMENTO: Record<TipoDocumento, string> = {
+  nota: 'Nota ou cupom',
+  pix: 'Pix',
+  sem_comprovante: 'Sem comprovante',
+}
+
+export const ROTULO_SITUACAO: Record<Situacao, string> = {
+  pendente: 'Pendente',
+  aprovada: 'Aprovada',
+  recusada: 'Recusada',
+}
+
+const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'http://supabase.invalido'
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'chave-invalida'
+
+const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+type LinhaPessoa = {
+  id: string
+  auth_id: string | null
+  nome: string
+  familia_id: string
+  pagante: boolean
+  admin: boolean
+}
+
+type LinhaDespesa = {
+  id: string
+  autor_id: string
+  pago_por_id: string
+  valor_centavos: number
+  data: string
+  descricao: string
+  categoria: Categoria
+  tipo_documento: TipoDocumento
+  anexo_path: string | null
+  situacao: Situacao
+  motivo_recusa: string | null
+  decidida_em: string | null
+  criada_em: string
+  atualizada_em: string
+}
+
+function mapearPessoa(l: LinhaPessoa): Pessoa {
+  return {
+    id: l.id,
+    authId: l.auth_id,
+    nome: l.nome,
+    familiaId: l.familia_id,
+    pagante: l.pagante,
+    admin: l.admin,
+  }
+}
+
+function mapearDespesa(l: LinhaDespesa): Despesa {
+  return {
+    id: l.id,
+    autorId: l.autor_id,
+    pagoPorId: l.pago_por_id,
+    valorCentavos: l.valor_centavos,
+    data: l.data,
+    descricao: l.descricao,
+    categoria: l.categoria,
+    tipoDocumento: l.tipo_documento,
+    anexoPath: l.anexo_path,
+    situacao: l.situacao,
+    motivoRecusa: l.motivo_recusa,
+    decididaEm: l.decidida_em,
+    criadaEm: l.criada_em,
+    atualizadaEm: l.atualizada_em,
+  }
+}
+
+export async function obterSessao(): Promise<Sessao | null> {
+  const { data, error } = await supabase.auth.getSession()
+  if (error || !data.session?.user) return null
+  return { authId: data.session.user.id }
+}
+
+export function aoMudarSessao(ouvinte: (sessao: Sessao | null) => void): () => void {
+  const { data } = supabase.auth.onAuthStateChange((_evento, sessao) => {
+    ouvinte(sessao?.user ? { authId: sessao.user.id } : null)
+  })
+  return () => data.subscription.unsubscribe()
+}
+
+export async function entrarComCodigo(usuario: string, codigo: string): Promise<Sessao> {
+  const usuarioLimpo = normalizarUsuario(usuario)
+  const codigoLimpo = codigo.replace(/\s+/g, '').toUpperCase()
+  if (!usuarioLimpo || !codigoLimpo) {
+    throw new Error('Informe o usuário e o código.')
+  }
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: emailDoUsuario(usuarioLimpo),
+    password: codigoLimpo,
+  })
+  if (error) {
+    const msg = error.message.toLowerCase()
+    if (error.status === 400 || msg.includes('invalid') || msg.includes('credentials')) {
+      throw new Error('Usuário ou código incorreto.')
+    }
+    throw new Error('Não foi possível conectar. Tente novamente.')
+  }
+  if (!data.user) {
+    throw new Error('Usuário ou código incorreto.')
+  }
+  return { authId: data.user.id }
+}
+
+export async function sairDaConta(): Promise<void> {
+  await supabase.auth.signOut()
+}
+
+export async function listarPessoas(): Promise<Pessoa[]> {
+  const { data, error } = await supabase.from('pessoas').select('*').order('nome', { ascending: true })
+  if (error || !data) {
+    throw new Error('Não foi possível carregar as pessoas.')
+  }
+  return (data as LinhaPessoa[]).map(mapearPessoa)
+}
+
+export async function listarDespesas(): Promise<Despesa[]> {
+  const { data, error } = await supabase
+    .from('despesas')
+    .select('*')
+    .order('criada_em', { ascending: false })
+    .order('data', { ascending: false })
+  if (error || !data) {
+    throw new Error('Não foi possível carregar as despesas.')
+  }
+  return (data as LinhaDespesa[]).map(mapearDespesa)
+}
+
+export async function listarDespesasAtivas(): Promise<Despesa[]> {
+  const { data, error } = await supabase
+    .from('despesas')
+    .select('*')
+    .in('situacao', ['pendente', 'aprovada'])
+  if (error || !data) {
+    throw new Error('Não foi possível verificar despesas parecidas.')
+  }
+  return (data as LinhaDespesa[]).map(mapearDespesa)
+}
+
+export async function enviarComprovante(
+  authId: string,
+  arquivo: Blob,
+  extensao: 'jpg' | 'pdf',
+): Promise<string> {
+  const caminho = `${authId}/${crypto.randomUUID()}.${extensao}`
+  const contentType = extensao === 'pdf' ? 'application/pdf' : 'image/jpeg'
+  const { error } = await supabase.storage
+    .from('comprovantes')
+    .upload(caminho, arquivo, { contentType, upsert: false })
+  if (error) {
+    throw new Error('Não foi possível enviar o comprovante.')
+  }
+  return caminho
+}
+
+export async function apagarComprovante(caminho: string): Promise<void> {
+  const { error } = await supabase.storage.from('comprovantes').remove([caminho])
+  if (error) {
+    throw new Error('Não foi possível apagar o comprovante.')
+  }
+}
+
+export async function lerComprovante(caminho: string): Promise<LeituraComprovante> {
+  const { data, error } = await supabase.functions.invoke<LeituraComprovante>('ler-comprovante', {
+    body: { caminho },
+  })
+  if (error || !data) {
+    let detalhe = 'Não consegui ler o comprovante.'
+    const ctx = (error as { context?: { json?: () => Promise<{ erro?: string }> } } | null)?.context
+    if (ctx && typeof ctx.json === 'function') {
+      const corpo = await ctx.json().catch(() => null)
+      if (corpo?.erro) detalhe = corpo.erro
+    }
+    throw new Error(detalhe)
+  }
+  return data
+}
+
+export async function criarUrlComprovante(caminho: string): Promise<string> {
+  const { data, error } = await supabase.storage.from('comprovantes').createSignedUrl(caminho, 60)
+  if (error || !data?.signedUrl) {
+    throw new Error('Não foi possível gerar o link do comprovante.')
+  }
+  return data.signedUrl
+}
+
+export async function criarDespesa(nova: NovaDespesa): Promise<void> {
+  const { error } = await supabase.from('despesas').insert({
+    id: nova.id,
+    pago_por_id: nova.pagoPorId,
+    valor_centavos: nova.valorCentavos,
+    data: nova.data,
+    descricao: nova.descricao,
+    categoria: nova.categoria,
+    tipo_documento: nova.tipoDocumento,
+    anexo_path: nova.anexoPath,
+  })
+  if (error) {
+    if (error.code === '23505') {
+      await atualizarDespesa(nova.id, {
+        pagoPorId: nova.pagoPorId,
+        valorCentavos: nova.valorCentavos,
+        data: nova.data,
+        descricao: nova.descricao,
+        categoria: nova.categoria,
+        tipoDocumento: nova.tipoDocumento,
+        anexoPath: nova.anexoPath,
+      })
+      return
+    }
+    throw new Error('Não foi possível salvar a despesa. Tente novamente.')
+  }
+}
+
+export async function atualizarDespesa(id: string, dados: AtualizacaoDespesa): Promise<Despesa> {
+  const { data, error } = await supabase
+    .from('despesas')
+    .update({
+      pago_por_id: dados.pagoPorId,
+      valor_centavos: dados.valorCentavos,
+      data: dados.data,
+      descricao: dados.descricao,
+      categoria: dados.categoria,
+      tipo_documento: dados.tipoDocumento,
+      anexo_path: dados.anexoPath,
+      ...(dados.reenviar ? { situacao: 'pendente' as const } : {}),
+    })
+    .eq('id', id)
+    .select('*')
+    .single()
+  if (error || !data) {
+    throw new Error('Não foi possível salvar as alterações.')
+  }
+  return mapearDespesa(data as LinhaDespesa)
+}
+
+export async function excluirDespesa(id: string, anexoPath: string | null): Promise<void> {
+  const { data, error } = await supabase.from('despesas').delete().eq('id', id).select('id')
+  if (error || !data || data.length === 0) {
+    throw new Error('Não foi possível excluir a despesa.')
+  }
+  if (anexoPath) {
+    await apagarComprovante(anexoPath).catch(() => {})
+  }
+}

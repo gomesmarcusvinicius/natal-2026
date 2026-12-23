@@ -1,0 +1,721 @@
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import {
+  apagarComprovante,
+  CATEGORIAS,
+  criarDespesa,
+  enviarComprovante,
+  lerComprovante,
+  listarDespesasAtivas,
+  type Categoria,
+  type Despesa,
+  type Pessoa,
+  type TipoDocumento,
+} from '../dados.ts'
+import { saoParecidas } from '../duplicidade.ts'
+import { formatarData, formatarReais, lerReais } from '../formato.ts'
+
+const LIMITE_BYTES = 5_242_880
+const LADO_MAXIMO_PX = 1600
+
+export function dataHojeIso(): string {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const ano = partes.find(p => p.type === 'year')?.value ?? '2026'
+  const mes = partes.find(p => p.type === 'month')?.value ?? '12'
+  const dia = partes.find(p => p.type === 'day')?.value ?? '23'
+  return `${ano}-${mes}-${dia}`
+}
+
+export function avisoParaData(dataIso: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dataIso)) return null
+  try {
+    formatarData(dataIso)
+  } catch {
+    return null
+  }
+  if (dataIso < '2026-11-01') {
+    return 'Confira a data: ela é anterior a 01/11/2026.'
+  }
+  if (dataIso > dataHojeIso()) {
+    return 'Confira a data: ela está no futuro.'
+  }
+  return null
+}
+
+async function decodificarImagem(arquivo: Blob): Promise<{
+  fonte: CanvasImageSource
+  largura: number
+  altura: number
+  liberar: () => void
+}> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bmp = await createImageBitmap(arquivo, { imageOrientation: 'from-image' })
+      return {
+        fonte: bmp,
+        largura: bmp.width,
+        altura: bmp.height,
+        liberar: () => bmp.close(),
+      }
+    } catch {
+      // Tenta via elemento Image abaixo
+    }
+  }
+  const url = URL.createObjectURL(arquivo)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error('Imagem inválida'))
+      el.src = url
+    })
+    return {
+      fonte: img,
+      largura: img.naturalWidth,
+      altura: img.naturalHeight,
+      liberar: () => URL.revokeObjectURL(url),
+    }
+  } catch (erro) {
+    URL.revokeObjectURL(url)
+    throw erro
+  }
+}
+
+function canvasParaJpeg(canvas: HTMLCanvasElement, qualidade: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      blob => (blob ? resolve(blob) : reject(new Error('Falha ao converter foto.'))),
+      'image/jpeg',
+      qualidade,
+    )
+  })
+}
+
+export async function prepararArquivoComprovante(
+  arquivo: File,
+): Promise<{ blob: Blob; extensao: 'jpg' | 'pdf' }> {
+  const ehPdf = arquivo.type === 'application/pdf' || arquivo.name.toLowerCase().endsWith('.pdf')
+  if (ehPdf) {
+    if (arquivo.size === 0) throw new Error('O PDF selecionado está vazio.')
+    if (arquivo.size > LIMITE_BYTES) {
+      throw new Error('O PDF deve ter até 5 MB.')
+    }
+    return { blob: arquivo, extensao: 'pdf' }
+  }
+
+  const { fonte, largura, altura, liberar } = await decodificarImagem(arquivo)
+  try {
+    if (largura < 1 || altura < 1) throw new Error('Imagem inválida.')
+    const maiorLado = Math.max(largura, altura)
+    const escala = maiorLado > LADO_MAXIMO_PX ? LADO_MAXIMO_PX / maiorLado : 1
+    const novaLargura = Math.max(1, Math.round(largura * escala))
+    const novaAltura = Math.max(1, Math.round(altura * escala))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = novaLargura
+    canvas.height = novaAltura
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Não foi possível processar a imagem.')
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, novaLargura, novaAltura)
+    ctx.drawImage(fonte, 0, 0, novaLargura, novaAltura)
+
+    let blob = await canvasParaJpeg(canvas, 0.85)
+    if (blob.size > LIMITE_BYTES) {
+      blob = await canvasParaJpeg(canvas, 0.6)
+    }
+    if (blob.size > LIMITE_BYTES) {
+      throw new Error('A foto ultrapassou 5 MB. Escolha outra imagem.')
+    }
+    return { blob, extensao: 'jpg' }
+  } finally {
+    liberar()
+  }
+}
+
+export function ordenarPessoasParaPagador(pessoas: Pessoa[], euId: string): Pessoa[] {
+  const eu = pessoas.find(p => p.id === euId)
+  const restantes = pessoas.filter(p => p.id !== euId)
+  return eu ? [eu, ...restantes] : restantes
+}
+
+type Props = {
+  authId: string
+  eu: Pessoa
+  pessoas: Pessoa[]
+  aoConcluirLancamento: () => void
+}
+
+type Modo = 'escolha' | 'enviando-arquivo' | 'lendo' | 'formulario'
+
+export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
+  const [modo, setModo] = useState<Modo>('escolha')
+  const [erroEscolha, setErroEscolha] = useState<string | null>(null)
+  const [arquivoPendenteTentativa, setArquivoPendenteTentativa] = useState<File | null>(null)
+
+  const [anexoPath, setAnexoPath] = useState<string | null>(null)
+  const [avisoLeitura, setAvisoLeitura] = useState<string | null>(null)
+
+  const [valor, setValor] = useState('')
+  const [data, setData] = useState('')
+  const [descricao, setDescricao] = useState('')
+  const [categoria, setCategoria] = useState<Categoria | ''>('')
+  const [pagoPorId, setPagoPorId] = useState(eu.id)
+  const [tipoDocumento, setTipoDocumento] = useState<TipoDocumento | ''>('sem_comprovante')
+
+  const [erroFormulario, setErroFormulario] = useState<string | null>(null)
+  const [parecidas, setParecidas] = useState<Despesa[]>([])
+  const [salvando, setSalvando] = useState(false)
+
+  const refCamera = useRef<HTMLInputElement>(null)
+  const refArquivo = useRef<HTMLInputElement>(null)
+  const pedidoLeituraRef = useRef(0)
+  const timerLeituraRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const anexoNaoSalvoRef = useRef<string | null>(null)
+  const idFormularioRef = useRef<string>(crypto.randomUUID())
+  const enviandoRef = useRef(false)
+
+  const opcoesPessoas = useMemo(() => ordenarPessoasParaPagador(pessoas, eu.id), [pessoas, eu.id])
+  const mapaNomes = useMemo(() => new Map(pessoas.map(p => [p.id, p.nome])), [pessoas])
+
+  function limparTimerLeitura() {
+    if (timerLeituraRef.current !== null) {
+      clearTimeout(timerLeituraRef.current)
+      timerLeituraRef.current = null
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      pedidoLeituraRef.current++
+      limparTimerLeitura()
+      const pendente = anexoNaoSalvoRef.current
+      if (pendente) {
+        anexoNaoSalvoRef.current = null
+        void apagarComprovante(pendente).catch(() => {})
+      }
+    }
+  }, [])
+
+  function prepararNovoFormulario(comComprovante: boolean, caminho: string | null) {
+    idFormularioRef.current = crypto.randomUUID()
+    setAnexoPath(caminho)
+    setValor('')
+    setData('')
+    setDescricao('')
+    setCategoria('')
+    setPagoPorId(eu.id)
+    setTipoDocumento(comComprovante ? '' : 'sem_comprovante')
+    setErroFormulario(null)
+    setParecidas([])
+  }
+
+  function iniciarSemComprovante() {
+    setErroEscolha(null)
+    setArquivoPendenteTentativa(null)
+    setAvisoLeitura(null)
+    prepararNovoFormulario(false, null)
+    setModo('formulario')
+  }
+
+  async function processarArquivo(arquivo: File) {
+    setErroEscolha(null)
+    setArquivoPendenteTentativa(arquivo)
+    setModo('enviando-arquivo')
+
+    let caminhoEnviado: string
+    try {
+      const preparado = await prepararArquivoComprovante(arquivo)
+      caminhoEnviado = await enviarComprovante(authId, preparado.blob, preparado.extensao)
+    } catch (falha) {
+      const msg = falha instanceof Error ? falha.message : 'Não foi possível enviar o arquivo.'
+      setErroEscolha(msg)
+      if (msg.includes('5 MB') || msg.includes('vazio') || msg.includes('inválida')) {
+        setArquivoPendenteTentativa(null)
+      }
+      setModo('escolha')
+      return
+    }
+
+    setArquivoPendenteTentativa(null)
+    anexoNaoSalvoRef.current = caminhoEnviado
+    prepararNovoFormulario(true, caminhoEnviado)
+    setAvisoLeitura(null)
+    setModo('lendo')
+
+    const pedidoAtual = ++pedidoLeituraRef.current
+    limparTimerLeitura()
+
+    timerLeituraRef.current = setTimeout(() => {
+      if (pedidoLeituraRef.current !== pedidoAtual) return
+      pedidoLeituraRef.current++
+      timerLeituraRef.current = null
+      setAvisoLeitura('A leitura demorou mais de 20 segundos. Preencha e confira os dados manualmente.')
+      setModo('formulario')
+    }, 20_000)
+
+    try {
+      const leitura = await lerComprovante(caminhoEnviado)
+      if (pedidoLeituraRef.current !== pedidoAtual) return
+      limparTimerLeitura()
+      pedidoLeituraRef.current++
+
+      if (leitura.valorCentavos !== null) {
+        setValor(formatarReais(leitura.valorCentavos).replace(/^R\$ /, ''))
+      }
+      if (leitura.data) setData(leitura.data)
+      if (leitura.descricao) setDescricao(leitura.descricao)
+      setCategoria(leitura.categoria ?? '')
+      setTipoDocumento(leitura.tipoDocumento ?? '')
+
+      const nadaLido =
+        leitura.valorCentavos === null &&
+        !leitura.data &&
+        !leitura.descricao &&
+        !leitura.categoria &&
+        !leitura.tipoDocumento
+      if (nadaLido) {
+        setAvisoLeitura('Não foi possível identificar os dados no comprovante. Preencha os campos abaixo.')
+      }
+      setModo('formulario')
+    } catch (falha) {
+      if (pedidoLeituraRef.current !== pedidoAtual) return
+      limparTimerLeitura()
+      pedidoLeituraRef.current++
+      const msg = falha instanceof Error ? falha.message : 'Não consegui ler o comprovante.'
+      setAvisoLeitura(`${msg} Preencha os campos manualmente.`)
+      setModo('formulario')
+    }
+  }
+
+  function aoSelecionarArquivo(e: ChangeEvent<HTMLInputElement>) {
+    const arquivo = e.target.files?.[0]
+    e.target.value = ''
+    if (!arquivo) return
+    void processarArquivo(arquivo)
+  }
+
+  function pularLeitura() {
+    pedidoLeituraRef.current++
+    limparTimerLeitura()
+    setAvisoLeitura(null)
+    setModo('formulario')
+  }
+
+  async function cancelarLancamento() {
+    pedidoLeituraRef.current++
+    limparTimerLeitura()
+    const pendente = anexoNaoSalvoRef.current
+    anexoNaoSalvoRef.current = null
+    setAnexoPath(null)
+    setParecidas([])
+    setErroFormulario(null)
+    setAvisoLeitura(null)
+    setModo('escolha')
+    if (pendente) {
+      await apagarComprovante(pendente).catch(() => {})
+    }
+  }
+
+  type ValidacaoFormulario =
+    | { ok: false; erro: string }
+    | {
+        ok: true
+        dados: {
+          valorCentavos: number
+          data: string
+          descricao: string
+          categoria: Categoria
+          pagoPorId: string
+          tipoDocumento: TipoDocumento
+        }
+      }
+
+  function validarCampos(): ValidacaoFormulario {
+    const valorCentavos = lerReais(valor)
+    if (valorCentavos === null) {
+      return { ok: false, erro: 'Informe um valor válido em reais (maior que zero).' }
+    }
+    if (!data) {
+      return { ok: false, erro: 'Informe a data da despesa.' }
+    }
+    try {
+      formatarData(data)
+    } catch {
+      return { ok: false, erro: 'Informe uma data válida.' }
+    }
+    const descricaoLimpa = descricao.trim()
+    if (!descricaoLimpa || descricaoLimpa.length > 200) {
+      return { ok: false, erro: 'Informe a descrição (até 200 caracteres).' }
+    }
+    if (!categoria) {
+      return { ok: false, erro: 'Escolha uma categoria para a despesa.' }
+    }
+    if (!pagoPorId) {
+      return { ok: false, erro: 'Escolha quem pagou.' }
+    }
+    if (!tipoDocumento) {
+      return { ok: false, erro: 'Escolha o tipo de documento.' }
+    }
+    if (anexoPath && tipoDocumento === 'sem_comprovante') {
+      return { ok: false, erro: 'Escolha Nota ou cupom ou Pix para o comprovante enviado.' }
+    }
+    if (!anexoPath && tipoDocumento !== 'sem_comprovante') {
+      return { ok: false, erro: 'Sem arquivo anexado, o tipo deve ser Sem comprovante.' }
+    }
+    return {
+      ok: true,
+      dados: {
+        valorCentavos,
+        data,
+        descricao: descricaoLimpa,
+        categoria,
+        pagoPorId,
+        tipoDocumento,
+      },
+    }
+  }
+
+  async function enviarFormulario(ignorarDuplicidade: boolean) {
+    if (enviandoRef.current) return
+    setErroFormulario(null)
+
+    const validacao = validarCampos()
+    if (!validacao.ok) {
+      setErroFormulario(validacao.erro)
+      return
+    }
+    const { dados } = validacao
+
+    enviandoRef.current = true
+    setSalvando(true)
+    try {
+      if (!ignorarDuplicidade) {
+        const ativas = await listarDespesasAtivas()
+        const encontradas = ativas.filter(
+          d =>
+            d.id !== idFormularioRef.current &&
+            saoParecidas(
+              { valorCentavos: dados.valorCentavos, data: dados.data },
+              { valorCentavos: d.valorCentavos, data: d.data },
+            ),
+        )
+        if (encontradas.length > 0) {
+          setParecidas(encontradas)
+          return
+        }
+      }
+
+      anexoNaoSalvoRef.current = null
+      await criarDespesa({
+        id: idFormularioRef.current,
+        pagoPorId: dados.pagoPorId,
+        valorCentavos: dados.valorCentavos,
+        data: dados.data,
+        descricao: dados.descricao,
+        categoria: dados.categoria,
+        tipoDocumento: dados.tipoDocumento,
+        anexoPath,
+      })
+
+      prepararNovoFormulario(false, null)
+      setAvisoLeitura(null)
+      setModo('escolha')
+      aoConcluirLancamento()
+    } catch (falha) {
+      setErroFormulario(
+        falha instanceof Error ? falha.message : 'Não foi possível salvar a despesa.',
+      )
+    } finally {
+      enviandoRef.current = false
+      setSalvando(false)
+    }
+  }
+
+  function aoSubmeter(e: FormEvent) {
+    e.preventDefault()
+    void enviarFormulario(false)
+  }
+
+  const avisoData = avisoParaData(data)
+
+  if (modo === 'escolha') {
+    return (
+      <section className="cartao" aria-labelledby="titulo-lancar">
+        <h2 id="titulo-lancar" className="titulo-secao">
+          Lançar despesa
+        </h2>
+        <p className="subtitulo-secao">
+          Envie a foto ou o PDF da nota ou do Pix, ou digite o gasto manualmente.
+        </p>
+
+        <div className="pilha-botoes">
+          <button
+            type="button"
+            className="botao botao-primario"
+            onClick={() => refCamera.current?.click()}
+          >
+            Tirar foto
+          </button>
+          <label hidden htmlFor="entrada-camera-lancar">
+            Tirar foto
+          </label>
+          <input
+            ref={refCamera}
+            id="entrada-camera-lancar"
+            hidden
+            type="file"
+            accept="image/*"
+            capture="environment"
+            tabIndex={-1}
+            onChange={aoSelecionarArquivo}
+          />
+
+          <button
+            type="button"
+            className="botao botao-secundario"
+            onClick={() => refArquivo.current?.click()}
+          >
+            Escolher arquivo
+          </button>
+          <label hidden htmlFor="entrada-arquivo-lancar">
+            Escolher arquivo
+          </label>
+          <input
+            ref={refArquivo}
+            id="entrada-arquivo-lancar"
+            hidden
+            type="file"
+            accept="image/*,application/pdf"
+            tabIndex={-1}
+            onChange={aoSelecionarArquivo}
+          />
+
+          <button
+            type="button"
+            className="botao botao-secundario"
+            onClick={iniciarSemComprovante}
+          >
+            Digitar sem comprovante
+          </button>
+        </div>
+
+        {erroEscolha && (
+          <div className="pilha" style={{ marginTop: 14 }}>
+            <div role="alert" className="alerta-erro">
+              {erroEscolha}
+            </div>
+            {arquivoPendenteTentativa && (
+              <button
+                type="button"
+                className="botao botao-secundario"
+                onClick={() => void processarArquivo(arquivoPendenteTentativa)}
+              >
+                Tentar de novo
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+    )
+  }
+
+  if (modo === 'enviando-arquivo') {
+    return (
+      <div className="caixa-estado" role="status">
+        <p>Enviando comprovante...</p>
+      </div>
+    )
+  }
+
+  if (modo === 'lendo') {
+    return (
+      <section className="caixa-estado" aria-live="polite">
+        <p>Lendo comprovante, aguarde até 20 segundos...</p>
+        <button type="button" className="botao botao-primario" onClick={pularLeitura}>
+          Preencher sem esperar
+        </button>
+        <button
+          type="button"
+          className="botao botao-secundario"
+          onClick={() => void cancelarLancamento()}
+        >
+          Cancelar
+        </button>
+      </section>
+    )
+  }
+
+  return (
+    <section className="cartao" aria-labelledby="titulo-conferir">
+      <h2 id="titulo-conferir" className="titulo-secao">
+        Conferir e enviar
+      </h2>
+
+      <form className="pilha" onSubmit={aoSubmeter} noValidate>
+        {avisoLeitura && (
+          <div role="status" className="alerta-aviso">
+            {avisoLeitura}
+          </div>
+        )}
+
+        <div className="campo">
+          <label htmlFor="campo-valor">Valor</label>
+          <input
+            id="campo-valor"
+            type="text"
+            inputMode="decimal"
+            placeholder="Ex.: 45,90"
+            value={valor}
+            onChange={e => {
+              setValor(e.target.value)
+              setParecidas([])
+            }}
+            disabled={salvando}
+          />
+        </div>
+
+        <div className="campo">
+          <label htmlFor="campo-data">Data</label>
+          <input
+            id="campo-data"
+            type="date"
+            value={data}
+            onChange={e => {
+              setData(e.target.value)
+              setParecidas([])
+            }}
+            disabled={salvando}
+          />
+        </div>
+
+        {avisoData && <div className="alerta-aviso">{avisoData}</div>}
+
+        <div className="campo">
+          <label htmlFor="campo-descricao">Descrição</label>
+          <input
+            id="campo-descricao"
+            type="text"
+            maxLength={200}
+            value={descricao}
+            onChange={e => setDescricao(e.target.value)}
+            disabled={salvando}
+          />
+        </div>
+
+        <div className="campo">
+          <label htmlFor="campo-categoria">Categoria</label>
+          <select
+            id="campo-categoria"
+            value={categoria}
+            onChange={e => setCategoria(e.target.value as Categoria | '')}
+            disabled={salvando}
+          >
+            <option value="">Escolha uma categoria</option>
+            {CATEGORIAS.map(c => (
+              <option key={c.valor} value={c.valor}>
+                {c.rotulo}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="campo">
+          <label htmlFor="campo-quem-pagou">Quem pagou</label>
+          <select
+            id="campo-quem-pagou"
+            value={pagoPorId}
+            onChange={e => setPagoPorId(e.target.value)}
+            disabled={salvando}
+          >
+            {opcoesPessoas.map(p => (
+              <option key={p.id} value={p.id}>
+                {p.nome}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="campo">
+          <label htmlFor="campo-tipo-documento">Tipo de documento</label>
+          {anexoPath ? (
+            <select
+              id="campo-tipo-documento"
+              value={tipoDocumento}
+              onChange={e => setTipoDocumento(e.target.value as TipoDocumento | '')}
+              disabled={salvando}
+            >
+              <option value="">Escolha o tipo de documento</option>
+              <option value="nota">Nota ou cupom</option>
+              <option value="pix">Pix</option>
+            </select>
+          ) : (
+            <select
+              id="campo-tipo-documento"
+              value={tipoDocumento}
+              onChange={e => setTipoDocumento(e.target.value as TipoDocumento)}
+              disabled={salvando}
+            >
+              <option value="sem_comprovante">Sem comprovante</option>
+            </select>
+          )}
+        </div>
+
+        {erroFormulario && (
+          <div role="alert" className="alerta-erro">
+            {erroFormulario}
+          </div>
+        )}
+
+        {parecidas.length > 0 ? (
+          <div className="alerta-aviso pilha" role="region" aria-label="Aviso de possível duplicidade">
+            <div>Já existe despesa parecida lançada. Confira antes de confirmar:</div>
+            {parecidas.map(item => (
+              <div key={item.id} className="item-parecida">
+                <strong>{item.descricao}</strong>
+                <span>
+                  {formatarReais(item.valorCentavos)} em {formatarData(item.data)}
+                </span>
+                <span>Lançado por: {mapaNomes.get(item.autorId) ?? 'Outra pessoa'}</span>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="botao botao-primario"
+              onClick={() => void enviarFormulario(true)}
+              disabled={salvando}
+            >
+              {salvando ? 'Enviando...' : 'Enviar mesmo assim'}
+            </button>
+            <button
+              type="button"
+              className="botao botao-secundario"
+              onClick={() => setParecidas([])}
+              disabled={salvando}
+            >
+              Voltar
+            </button>
+          </div>
+        ) : (
+          <div className="pilha-botoes">
+            <button type="submit" className="botao botao-primario" disabled={salvando}>
+              {salvando ? 'Enviando...' : 'Enviar'}
+            </button>
+            <button
+              type="button"
+              className="botao botao-secundario"
+              onClick={() => void cancelarLancamento()}
+              disabled={salvando}
+            >
+              Cancelar
+            </button>
+          </div>
+        )}
+      </form>
+    </section>
+  )
+}

@@ -7,6 +7,7 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 | 1 | Cálculo do rateio | Codex | 14 de 14 | 14 de 14 | sólida, 23/12/2026 | `etapa-1` |
 | 2 | Banco, acesso por pessoa e aprovação | Codex | 63 de 63 | 77 de 77 | aprovada em Postgres local, Supabase real conferido no essencial | sem versão até lá |
 | 3 | Leitura de comprovantes e aviso de duplicidade | Codex | 34 de 34 | 111 de 111 | aprovada também com IA e Supabase reais | sem versão até lá |
+| 4 | Telas de entrar, lançar e consultar | Antigravity | 26 de 26 | 146 de 146 | aprovada com Supabase simulado, falta celular real | sem versão até lá |
 
 ## Etapa 1: cálculo do rateio
 - **Verificação extra do líder:** 20.000 casos aleatórios, metade com 10 famílias, 23 pessoas e 16 pagantes. Em todos, as cotas somam o total, diferem em no máximo 1 centavo, os saldos somam zero e o acerto zera todas as famílias. Script avulso, fora do projeto.
@@ -35,3 +36,8 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - **Limite encontrado:** nota com itens circulados à mão é lida pelo total, e não pela soma dos circulados.
 - **Aberto:** o cadastro público de contas ainda está ligado no Supabase. Conta sem vínculo não vê nada, mas o ideal é desligar.
 - Dados do teste apagados.
+
+## Etapa 4: telas de entrar, lançar e consultar despesas
+- **Devolvido ao Antigravity e corrigido (6 falhas):** comprovante apagado ao trocar de aba no envio; despesa acusada de duplicar a si mesma após queda de rede; valor antigo gravado após correção; digitação perdida ao trocar de aba; arquivo novo apagado quando a resposta se perdia; link do comprovante vencido.
+- Quatro dessas falhas foram provadas pelo líder antes da correção; os testes ficaram em `tests/etapa4/rede.spec.ts`.
+- **Fragilidades conhecidas:** quedas de rede podem deixar arquivos sobrando no Supabase (inofensivo). Câmera, foto HEIC e abertura do comprovante não foram testadas em iPhone e Android reais.
