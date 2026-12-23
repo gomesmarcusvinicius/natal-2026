@@ -317,6 +317,10 @@ p {
   transition: width 0.35s ease, height 0.35s ease, font-size 0.35s ease;
 }
 
+.campo-codigo {
+  text-transform: uppercase;
+}
+
 .barra-situacao {
   display: flex;
   gap: 3px;

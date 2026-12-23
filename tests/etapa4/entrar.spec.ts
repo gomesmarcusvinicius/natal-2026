@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { CONTAS_FICTICIAS, instalarSupabaseFalso, sairNaTela } from './supabase-falso.ts'
 
 test.describe('Tela Entrar e sessão', () => {
-  test('desliga autocapitalize, autocorrect e spellcheck e converte código para maiúsculas sem espaços', async ({ page }) => {
+  test('desliga autocapitalize, autocorrect e spellcheck e aceita código em minúsculas e com espaços', async ({ page }) => {
     await instalarSupabaseFalso(page)
     await page.goto('/')
 
@@ -18,7 +18,9 @@ test.describe('Tela Entrar e sessão', () => {
     await expect(campoCodigo).toHaveAttribute('spellcheck', 'false')
 
     await campoCodigo.fill('ab cd 23 45')
-    await expect(campoCodigo).toHaveValue('ABCD2345')
+    // O valor não muda durante a digitação (teclados Android duplicariam letras); só a aparência é maiúscula
+    await expect(campoCodigo).toHaveValue('ab cd 23 45')
+    await expect(campoCodigo).toHaveCSS('text-transform', 'uppercase')
 
     await campoUsuario.fill('  Bia Araújo  ')
     await page.getByRole('button', { name: 'Entrar' }).click()

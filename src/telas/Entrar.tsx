@@ -69,8 +69,10 @@ export function Entrar({ aoEntrar }: Props) {
             <input
               id="campo-codigo"
               type="text"
+              className="campo-codigo"
               value={codigo}
-              onChange={e => setCodigo(e.target.value.replace(/\s+/g, '').toUpperCase())}
+              // Sem transformar aqui: teclados Android duplicam letras. dados.ts normaliza ao entrar.
+              onChange={e => setCodigo(e.target.value)}
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
