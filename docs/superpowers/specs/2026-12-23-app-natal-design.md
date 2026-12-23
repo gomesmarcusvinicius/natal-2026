@@ -20,7 +20,8 @@ A casa começa em 24/12/2026. A ordem das etapas prioriza conseguir lançar desp
 - O total das despesas **aprovadas** é dividido igualmente entre os pagantes.
 - Adolescentes, crianças e idosos não pagam. O custo deles é absorvido por todos os pagantes, não só pela família deles.
 - Cada pessoa tem uma marca "pagante: sim ou não", definida pelo administrador. O app não deduz isso por idade.
-- Custo da família = soma das cotas dos seus pagantes. Saldo = o que os membros pagaram menos o custo.
+- **Exceção pedida pelo dono:** uma pessoa pode ser marcada como "participa só das próprias despesas". Nas despesas que ela lançar, a divisão é entre todos os pagantes e ela. Nas demais, ela não entra. Vale quem lançou, não quem pagou.
+- Custo da família = soma das cotas dos seus membros. Saldo = o que os membros pagaram menos o custo.
 - Compra feita por não pagante conta como paga pela família dele **(proposta)**.
 - Valores são inteiros em centavos. Os centavos que sobram da divisão vão, um a um, para os primeiros pagantes em ordem de identificador, e a soma das cotas é sempre igual ao total.
 - Acerto entre famílias: o maior devedor paga ao maior credor até zerar, com no máximo (famílias - 1) transferências. Empates são resolvidos pelo identificador da família, para o resultado ser sempre o mesmo.
@@ -36,6 +37,8 @@ Exemplo de referência para os testes: R$ 6.000,00 e 10 pagantes, cota de R$ 600
 | C | 3 | 1.800 | 0 | -1.800 |
 
 Acerto: C paga 1.600 a A e 200 a B.
+
+Exemplo da exceção: 16 pagantes, R$ 1.600,00 em despesas gerais e R$ 170,00 lançados e pagos pela pessoa da exceção. Gerais: R$ 100,00 por pagante. Próprias: R$ 170,00 / 17 = R$ 10,00. Cada pagante fica com R$ 110,00, ela com R$ 10,00, e a família dela recebe R$ 160,00.
 
 ### Acesso
 - Cada pessoa entra com o próprio usuário e um código pessoal. O celular continua conectado depois do primeiro acesso.
@@ -153,6 +156,9 @@ Ao fim da etapa 4 a família já consegue lançar, e o que entrar fica pendente.
 ## 8. Fora do escopo
 
 Pagamento dentro do app, notificações, lojas de aplicativos, uso sem internet, vários eventos, troca de código pela própria pessoa, marcar acerto como pago.
+
+### Para a fase de design (pedido do dono, ainda não iniciado)
+- **Avatares:** um por usuário, criados pelo Antigravity com o Nano Banana Pro. Ligação proposta: a pessoa ganha um campo `avatar_path`, e a imagem fica em uma pasta privada do Supabase com o identificador da pessoa como nome. Sem avatar, o app mostra a inicial do nome. Imagens e nomes não entram no repositório público.
 
 ## 9. O que o dono precisa fornecer
 
