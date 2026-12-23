@@ -1,0 +1,14 @@
+{
+  "name": "app-natal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:etapa": "node scripts/test-etapa.mjs",
+    "tipos": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
