@@ -464,6 +464,28 @@ body {
   font-size: 1rem;
 }
 
+.botao-destaque {
+  min-height: 54px;
+  font-size: 1.0625rem;
+}
+
+.lista-frases {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--texto-principal);
+}
+
+.nota-simples {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--texto-secundario);
+}
+
 .barra-inferior {
   position: fixed;
   bottom: 0;
@@ -471,29 +493,51 @@ body {
   right: 0;
   background-color: #ffffff;
   border-top: 2px solid var(--areia-borda);
-  padding: 8px 12px;
+  padding: 6px 4px;
   z-index: 20;
 }
 
 .barra-inferior-interna {
   max-width: 560px;
   margin: 0 auto;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.barra-inferior-cinco {
+  gap: 3px;
 }
 
 .botao-aba {
-  min-height: 48px;
-  padding: 10px 12px;
+  flex: 1 0 auto;
+  min-height: 46px;
+  min-width: 44px;
+  padding: 6px 5px;
   font-size: 1rem;
+  line-height: 1.15;
   font-weight: 700;
   font-family: inherit;
-  border-radius: 12px;
-  border: 2px solid transparent;
+  border-radius: 10px;
+  border: 1px solid transparent;
   background-color: #f3ede0;
   color: var(--texto-principal);
   cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.barra-inferior-cinco .botao-aba {
+  padding: 4px 2px;
+  font-size: 0.875rem;
+}
+
+.contador-aba {
+  font-size: inherit;
+  font-weight: 700;
 }
 
 .botao-aba[aria-current='page'] {

@@ -3,6 +3,7 @@ import { criarPngFicticio, fazerLoginNaTela, instalarSupabaseFalso } from './sup
 const png = { name: 'n.png', mimeType: 'image/png', buffer: criarPngFicticio(300, 400) }
 async function comFoto(page: Page) {
   await fazerLoginNaTela(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Lançar' }).click()
   await page.locator('#entrada-arquivo-lancar').setInputFiles(png)
   await expect(page.getByLabel('Valor')).toHaveValue('45,90')
 }
@@ -52,6 +53,7 @@ test('C: resposta perdida, valor corrigido e reenviado grava o valor corrigido',
 test('D: ir a Despesas e voltar mantém o que foi digitado', async ({ page }) => {
   await instalarSupabaseFalso(page)
   await fazerLoginNaTela(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Lançar' }).click()
   await page.getByRole('button', { name: 'Digitar sem comprovante' }).click()
   await page.getByLabel('Descrição').fill('Gelo')
   const nav = page.getByRole('navigation')

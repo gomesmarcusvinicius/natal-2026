@@ -8,6 +8,7 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 | 2 | Banco, acesso por pessoa e aprovação | Codex | 63 de 63 | 77 de 77 | aprovada em Postgres local, Supabase real conferido no essencial | sem versão até lá |
 | 3 | Leitura de comprovantes e aviso de duplicidade | Codex | 34 de 34 | 111 de 111 | aprovada também com IA e Supabase reais | sem versão até lá |
 | 4 | Telas de entrar, lançar e consultar | Antigravity | 26 de 26 | 146 de 146 | aprovada com Supabase simulado, falta celular real | sem versão até lá |
+| 5 | Início, aprovação e rateio | Antigravity | 6 de 6 | 167 de 167 | aprovada; regras de aprovação conferidas no Supabase real, falta celular real | sem versão até lá |
 
 ## Etapa 1: cálculo do rateio
 - **Verificação extra do líder:** 20.000 casos aleatórios, metade com 10 famílias, 23 pessoas e 16 pagantes. Em todos, as cotas somam o total, diferem em no máximo 1 centavo, os saldos somam zero e o acerto zera todas as famílias. Script avulso, fora do projeto.
@@ -47,3 +48,8 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - **Teste real:** os mesmos 4 comprovantes, 2 vezes cada, todos certos em 4 a 6 segundos. Nota com 2 itens circulados devolveu a soma deles. Pix devolveu quem enviou.
 - **Fragilidades conhecidas:** só um exemplo real de nota circulada foi testado. O limite de 150 do administrador foi testado só em banco local.
 - **Falta:** as telas usarem os campos novos, depois da etapa 5.
+
+## Etapa 5: início, aprovação e rateio
+- **Teste corrigido pelo líder:** o teste de toque duplo procurava o texto antigo do botão, que muda para "Aprovando...". O app estava certo.
+- **Conferido no Supabase real:** aprovar uma versão antiga não decide nada; autor não aprova nem edita aprovada; recusar, corrigir, reenviar e aprovar funcionam; só o administrador muda o aluguel.
+- **Fragilidades conhecidas:** o Antigravity encerrou sem relatório final; a verificação é toda do líder. Falta testar em celular real.

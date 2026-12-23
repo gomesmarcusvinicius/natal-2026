@@ -13,6 +13,7 @@ test.describe('Tela Lançar', () => {
   test('oferece câmera, arquivo e digitar; converte foto para JPEG até 1600 px e envia PDF até 5 MB direto', async ({ page }) => {
     const sb = await instalarSupabaseFalso(page)
     await fazerLoginNaTela(page, 'bia')
+    await page.getByRole('navigation').getByRole('button', { name: 'Lançar' }).click()
 
     await expect(page.getByRole('button', { name: 'Tirar foto' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Escolher arquivo' })).toBeVisible()
@@ -82,6 +83,7 @@ test.describe('Tela Lançar', () => {
     })
 
     await fazerLoginNaTela(page, 'bia')
+    await page.getByRole('navigation').getByRole('button', { name: 'Lançar' }).click()
     await page.locator('input[type="file"][capture="environment"]').setInputFiles({
       name: 'pix.png',
       mimeType: 'image/png',
@@ -133,6 +135,7 @@ test.describe('Tela Lançar', () => {
     sb.aoLerComprovante = async () => ({ status: 502, erro: 'Não consegui ler o comprovante.' })
 
     await fazerLoginNaTela(page, 'bia')
+    await page.getByRole('navigation').getByRole('button', { name: 'Lançar' }).click()
     await page.locator('input[type="file"]:not([capture])').setInputFiles({
       name: 'falha.pdf',
       mimeType: 'application/pdf',
@@ -167,6 +170,7 @@ test.describe('Tela Lançar', () => {
       })
 
     await fazerLoginNaTela(page, 'bia')
+    await page.getByRole('navigation').getByRole('button', { name: 'Lançar' }).click()
     await page.locator('input[type="file"]:not([capture])').setInputFiles({
       name: 'atrasado.pdf',
       mimeType: 'application/pdf',
@@ -232,6 +236,7 @@ test.describe('Tela Lançar', () => {
     )
 
     await fazerLoginNaTela(page, 'bia')
+    await page.getByRole('navigation').getByRole('button', { name: 'Lançar' }).click()
     await page.getByRole('button', { name: 'Digitar sem comprovante' }).click()
     await page.getByLabel('Valor').fill('85,00')
     await page.getByLabel('Data').fill('2026-12-25')
@@ -269,6 +274,7 @@ test.describe('Tela Lançar', () => {
     }
 
     await fazerLoginNaTela(page, 'bia')
+    await page.getByRole('navigation').getByRole('button', { name: 'Lançar' }).click()
     await page.getByRole('button', { name: 'Digitar sem comprovante' }).click()
     await page.getByLabel('Valor').fill('89,90')
     await page.getByLabel('Data').fill('2026-12-23')

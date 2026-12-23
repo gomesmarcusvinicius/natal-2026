@@ -1,0 +1,403 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  aprovarDespesa,
+  listarDespesas,
+  listarPessoas,
+  recusarDespesa,
+  ROTULO_CATEGORIA,
+  ROTULO_SITUACAO,
+  ROTULO_TIPO_DOCUMENTO,
+  type Despesa,
+  type Pessoa,
+} from '../dados.ts'
+import { saoParecidas } from '../duplicidade.ts'
+import { formatarData, formatarReais } from '../formato.ts'
+import { abrirComprovanteEmNovaAba } from './Despesas.tsx'
+
+type Props = {
+  eu: Pessoa
+  pessoas: Pessoa[]
+  sinalAtualizacao: number
+  aoSincronizarPendentes: (qtd: number) => void
+}
+
+function compararMaisAntigaPrimeiro(a: Despesa, b: Despesa): number {
+  if (a.criadaEm !== b.criadaEm) return a.criadaEm < b.criadaEm ? -1 : 1
+  if (a.data !== b.data) return a.data < b.data ? -1 : 1
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+}
+
+export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes }: Props) {
+  const [despesas, setDespesas] = useState<Despesa[]>([])
+  const [pessoasLista, setPessoasLista] = useState<Pessoa[]>(pessoas)
+  const [carregado, setCarregado] = useState(false)
+  const [carregando, setCarregando] = useState(true)
+  const [erroLista, setErroLista] = useState<string | null>(null)
+
+  const [recusandoId, setRecusandoId] = useState<string | null>(null)
+  const [motivosPorId, setMotivosPorId] = useState<Record<string, string>>({})
+  const [decidindoId, setDecidindoId] = useState<string | null>(null)
+  const [abrindoAnexoId, setAbrindoAnexoId] = useState<string | null>(null)
+  const [erroCard, setErroCard] = useState<{ id: string; mensagem: string } | null>(null)
+  const [avisoTopo, setAvisoTopo] = useState<string | null>(null)
+
+  const pedidoRef = useRef(0)
+  const sinalAnteriorRef = useRef(sinalAtualizacao)
+  const decidindoRef = useRef(false)
+
+  useEffect(() => {
+    setPessoasLista(pessoas)
+  }, [pessoas])
+
+  const carregarFila = useCallback(
+    async (mostrarCarregando: boolean) => {
+      const pedido = ++pedidoRef.current
+      if (mostrarCarregando) {
+        setCarregando(true)
+      }
+      setErroLista(null)
+      try {
+        const [listaDespesas, listaPessoas] = await Promise.all([
+          listarDespesas(),
+          listarPessoas(),
+        ])
+        if (pedidoRef.current !== pedido) return
+        setDespesas(listaDespesas)
+        setPessoasLista(listaPessoas)
+        setCarregado(true)
+        aoSincronizarPendentes(listaDespesas.filter(d => d.situacao === 'pendente').length)
+      } catch (falha) {
+        if (pedidoRef.current !== pedido) return
+        if (mostrarCarregando) {
+          setErroLista(
+            falha instanceof Error ? falha.message : 'Não foi possível carregar as despesas pendentes.',
+          )
+        }
+      } finally {
+        if (pedidoRef.current === pedido && mostrarCarregando) {
+          setCarregando(false)
+        }
+      }
+    },
+    [aoSincronizarPendentes],
+  )
+
+  useEffect(() => {
+    if (!eu.admin) return
+    void carregarFila(true)
+  }, [eu.admin, carregarFila])
+
+  useEffect(() => {
+    if (!eu.admin) return
+    if (sinalAnteriorRef.current === sinalAtualizacao) return
+    sinalAnteriorRef.current = sinalAtualizacao
+    void carregarFila(!carregado && erroLista !== null)
+  }, [eu.admin, sinalAtualizacao, carregarFila, carregado, erroLista])
+
+  const mapaNomes = useMemo(
+    () => new Map(pessoasLista.map(p => [p.id, p.nome])),
+    [pessoasLista],
+  )
+
+  const pendentes = useMemo(
+    () => despesas.filter(d => d.situacao === 'pendente').sort(compararMaisAntigaPrimeiro),
+    [despesas],
+  )
+
+  const naoRecusadas = useMemo(
+    () => despesas.filter(d => d.situacao !== 'recusada'),
+    [despesas],
+  )
+
+  if (!eu.admin) return null
+
+  async function verComprovante(d: Despesa) {
+    if (!d.anexoPath || abrindoAnexoId || decidindoRef.current) return
+    setAbrindoAnexoId(d.id)
+    setErroCard(null)
+    try {
+      await abrirComprovanteEmNovaAba(d.anexoPath)
+    } catch (falha) {
+      setErroCard({
+        id: d.id,
+        mensagem: falha instanceof Error ? falha.message : 'Não foi possível abrir o comprovante.',
+      })
+    } finally {
+      setAbrindoAnexoId(null)
+    }
+  }
+
+  async function decidirAprovacao(d: Despesa) {
+    if (decidindoRef.current) return
+    decidindoRef.current = true
+    setDecidindoId(d.id)
+    setErroCard(null)
+    setAvisoTopo(null)
+    try {
+      const resultado = await aprovarDespesa(d.id, d.atualizadaEm)
+      if (resultado.mudou) {
+        setAvisoTopo(
+          'Esta despesa mudou (foi alterada ou removida) enquanto você analisava. Confira a fila atualizada.',
+        )
+        setRecusandoId(atual => (atual === d.id ? null : atual))
+        await carregarFila(false)
+        return
+      }
+      setDespesas(atual => {
+        const novaLista = atual.map(item => (item.id === d.id ? resultado.despesa : item))
+        aoSincronizarPendentes(novaLista.filter(item => item.situacao === 'pendente').length)
+        return novaLista
+      })
+      setRecusandoId(atual => (atual === d.id ? null : atual))
+    } catch (falha) {
+      setErroCard({
+        id: d.id,
+        mensagem: falha instanceof Error ? falha.message : 'Não foi possível aprovar a despesa.',
+      })
+    } finally {
+      decidindoRef.current = false
+      setDecidindoId(null)
+    }
+  }
+
+  async function decidirRecusa(d: Despesa) {
+    if (decidindoRef.current) return
+    const motivo = (motivosPorId[d.id] ?? '').trim()
+    if (!motivo) {
+      setErroCard({ id: d.id, mensagem: 'Informe o motivo da recusa.' })
+      return
+    }
+
+    decidindoRef.current = true
+    setDecidindoId(d.id)
+    setErroCard(null)
+    setAvisoTopo(null)
+    try {
+      const resultado = await recusarDespesa(d.id, d.atualizadaEm, motivo)
+      if (resultado.mudou) {
+        setAvisoTopo(
+          'Esta despesa mudou (foi alterada ou removida) enquanto você analisava. Confira a fila atualizada.',
+        )
+        setRecusandoId(atual => (atual === d.id ? null : atual))
+        await carregarFila(false)
+        return
+      }
+      setDespesas(atual => {
+        const novaLista = atual.map(item => (item.id === d.id ? resultado.despesa : item))
+        aoSincronizarPendentes(novaLista.filter(item => item.situacao === 'pendente').length)
+        return novaLista
+      })
+      setMotivosPorId(atual => {
+        const copia = { ...atual }
+        delete copia[d.id]
+        return copia
+      })
+      setRecusandoId(null)
+    } catch (falha) {
+      setErroCard({
+        id: d.id,
+        mensagem: falha instanceof Error ? falha.message : 'Não foi possível recusar a despesa.',
+      })
+    } finally {
+      decidindoRef.current = false
+      setDecidindoId(null)
+    }
+  }
+
+  if (carregando && !carregado) {
+    return (
+      <div className="caixa-estado" role="status">
+        <p>Carregando fila de aprovação...</p>
+      </div>
+    )
+  }
+
+  if (erroLista && !carregado) {
+    return (
+      <div className="caixa-estado">
+        <div role="alert" className="alerta-erro">
+          {erroLista}
+        </div>
+        <button
+          type="button"
+          className="botao botao-primario"
+          onClick={() => void carregarFila(true)}
+        >
+          Tentar de novo
+        </button>
+      </div>
+    )
+  }
+
+  const travado = decidindoId !== null
+
+  return (
+    <section className="pilha" aria-labelledby="titulo-aprovar">
+      <h2 id="titulo-aprovar" className="titulo-secao" style={{ marginBottom: 0 }}>
+        Aprovar despesas
+      </h2>
+
+      {avisoTopo && (
+        <div role="alert" className="alerta-aviso">
+          {avisoTopo}
+        </div>
+      )}
+
+      {pendentes.length === 0 ? (
+        <div className="caixa-estado">
+          <p>Nenhuma despesa pendente de aprovação.</p>
+        </div>
+      ) : (
+        <div className="pilha">
+          {pendentes.map(d => {
+            const parecidas = naoRecusadas.filter(
+              outra => outra.id !== d.id && saoParecidas(d, outra),
+            )
+            const estaRecusando = recusandoId === d.id
+            const motivoTexto = motivosPorId[d.id] ?? ''
+            const idCampoMotivo = `motivo-recusa-${d.id}`
+
+            return (
+              <article
+                key={d.id}
+                className="cartao pilha"
+                data-testid="item-aprovar"
+              >
+                <div className="item-linha-topo">
+                  <h3 className="titulo-secao" style={{ margin: 0 }}>
+                    {d.descricao}
+                  </h3>
+                  <span className="item-valor">{formatarReais(d.valorCentavos)}</span>
+                </div>
+
+                <div className="grade-detalhe" style={{ margin: 0 }}>
+                  <div className="linha-detalhe">
+                    <span className="rotulo-detalhe">Data</span>
+                    <span className="valor-detalhe">{formatarData(d.data)}</span>
+                  </div>
+                  <div className="linha-detalhe">
+                    <span className="rotulo-detalhe">Categoria</span>
+                    <span className="valor-detalhe">{ROTULO_CATEGORIA[d.categoria]}</span>
+                  </div>
+                  <div className="linha-detalhe">
+                    <span className="rotulo-detalhe">Tipo de documento</span>
+                    <span className="valor-detalhe">
+                      {ROTULO_TIPO_DOCUMENTO[d.tipoDocumento]}
+                    </span>
+                  </div>
+                  <div className="linha-detalhe">
+                    <span className="rotulo-detalhe">Quem pagou</span>
+                    <span className="valor-detalhe">
+                      {mapaNomes.get(d.pagoPorId) ?? 'Desconhecido'}
+                    </span>
+                  </div>
+                  <div className="linha-detalhe">
+                    <span className="rotulo-detalhe">Quem lançou</span>
+                    <span className="valor-detalhe">
+                      {mapaNomes.get(d.autorId) ?? 'Desconhecido'}
+                    </span>
+                  </div>
+                </div>
+
+                {parecidas.length > 0 && (
+                  <div className="alerta-aviso pilha">
+                    <div>Atenção: já existe outra despesa parecida:</div>
+                    {parecidas.map(outra => (
+                      <div key={outra.id} className="item-parecida">
+                        <strong>{outra.descricao}</strong>
+                        <span>
+                          {formatarReais(outra.valorCentavos)} em {formatarData(outra.data)} (
+                          {ROTULO_SITUACAO[outra.situacao]})
+                        </span>
+                        <span>
+                          Lançado por: {mapaNomes.get(outra.autorId) ?? 'Desconhecido'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {d.anexoPath && (
+                  <button
+                    type="button"
+                    className="botao botao-secundario"
+                    onClick={() => void verComprovante(d)}
+                    disabled={travado || abrindoAnexoId === d.id}
+                  >
+                    {abrindoAnexoId === d.id ? 'Abrindo comprovante...' : 'Ver comprovante'}
+                  </button>
+                )}
+
+                {erroCard?.id === d.id && (
+                  <div role="alert" className="alerta-erro">
+                    {erroCard.mensagem}
+                  </div>
+                )}
+
+                {!estaRecusando ? (
+                  <div className="pilha-botoes">
+                    <button
+                      type="button"
+                      className="botao botao-primario"
+                      onClick={() => void decidirAprovacao(d)}
+                      disabled={travado}
+                    >
+                      {decidindoId === d.id ? 'Aprovando...' : 'Aprovar'}
+                    </button>
+                    <button
+                      type="button"
+                      className="botao botao-perigo"
+                      onClick={() => {
+                        setErroCard(null)
+                        setRecusandoId(d.id)
+                      }}
+                      disabled={travado}
+                    >
+                      Recusar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="pilha">
+                    <div className="campo">
+                      <label htmlFor={idCampoMotivo}>Motivo da recusa</label>
+                      <textarea
+                        id={idCampoMotivo}
+                        rows={2}
+                        value={motivoTexto}
+                        onChange={e =>
+                          setMotivosPorId(atual => ({ ...atual, [d.id]: e.target.value }))
+                        }
+                        disabled={travado}
+                      />
+                    </div>
+                    <div className="pilha-botoes">
+                      <button
+                        type="button"
+                        className="botao botao-perigo"
+                        onClick={() => void decidirRecusa(d)}
+                        disabled={travado}
+                      >
+                        {decidindoId === d.id ? 'Recusando...' : 'Confirmar recusa'}
+                      </button>
+                      <button
+                        type="button"
+                        className="botao botao-secundario"
+                        onClick={() => {
+                          setRecusandoId(null)
+                          setErroCard(null)
+                        }}
+                        disabled={travado}
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}

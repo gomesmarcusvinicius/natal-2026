@@ -21,6 +21,7 @@ export type PessoaLinha = {
   nome: string
   familia_id: string
   pagante: boolean
+  participa_das_proprias: boolean
   admin: boolean
 }
 export type DespesaLinha = {
@@ -92,10 +93,10 @@ export async function instalarSupabaseFalso(page: Page) {
     { id: IDS.familiaSol, nome: 'Família Sol' },
   ]
   const pessoas: PessoaLinha[] = [
-    { id: IDS.pessoaBia, auth_id: IDS.authBia, nome: 'Bia Araújo', familia_id: IDS.familiaMar, pagante: true, admin: false },
-    { id: IDS.pessoaCaio, auth_id: IDS.authCaio, nome: 'Caio Lima', familia_id: IDS.familiaSol, pagante: true, admin: true },
-    { id: IDS.pessoaDuda, auth_id: IDS.authDuda, nome: 'Duda Nunes', familia_id: IDS.familiaSol, pagante: true, admin: false },
-    { id: IDS.pessoaEnzo, auth_id: null, nome: 'Enzo Mar', familia_id: IDS.familiaMar, pagante: false, admin: false },
+    { id: IDS.pessoaBia, auth_id: IDS.authBia, nome: 'Bia Araújo', familia_id: IDS.familiaMar, pagante: true, participa_das_proprias: false, admin: false },
+    { id: IDS.pessoaCaio, auth_id: IDS.authCaio, nome: 'Caio Lima', familia_id: IDS.familiaSol, pagante: true, participa_das_proprias: false, admin: true },
+    { id: IDS.pessoaDuda, auth_id: IDS.authDuda, nome: 'Duda Nunes', familia_id: IDS.familiaSol, pagante: true, participa_das_proprias: false, admin: false },
+    { id: IDS.pessoaEnzo, auth_id: null, nome: 'Enzo Mar', familia_id: IDS.familiaMar, pagante: false, participa_das_proprias: false, admin: false },
   ]
   const despesas: DespesaLinha[] = []
   const configuracao: ConfiguracaoLinha[] = [{ id: true, aluguel_total_centavos: null }]
@@ -112,6 +113,7 @@ export async function instalarSupabaseFalso(page: Page) {
   const urlsAssinadas: { caminho: string; expiresIn: number }[] = []
   const leiturasSolicitadas: string[] = []
   const operacoes: string[] = []
+  const patchesDespesas: { url: string; corpo: Partial<DespesaLinha> }[] = []
 
   let relogioSeq = 1
   const proximoInstante = () => {
@@ -130,14 +132,19 @@ export async function instalarSupabaseFalso(page: Page) {
     urlsAssinadas,
     leiturasSolicitadas,
     operacoes,
+    patchesDespesas,
     falharLoginRede: false,
     falharListarPessoas: false,
+    falharListarFamilias: false,
     falharListarDespesas: false,
+    falharObterConfiguracao: false,
+    falharSalvarConfiguracao: false,
     falharInsertDespesaRede: false,
     falharUpdateDespesa: false,
     forcar23505NoProximoInsert: false,
     atrasoInsertMs: 0,
     aguardarAntesDeInsert: null as (() => Promise<void>) | null,
+    aguardarAntesDeUpdateDespesa: null as (() => Promise<void>) | null,
     aoLerComprovante: async (_caminho: string): Promise<RespostaLeituraSimulada> => ({
       status: 200,
       corpo: {
@@ -395,12 +402,23 @@ export async function instalarSupabaseFalso(page: Page) {
       }
 
       if (tabela === 'familias' && metodo === 'GET') {
+        if (estado.falharListarFamilias) {
+          return responderJson(route, 500, { message: 'Falha ao listar famílias' })
+        }
         return responderTabela(route, filtrarLinhas(familias, url))
       }
 
       if (tabela === 'configuracao') {
-        if (metodo === 'GET') return responderTabela(route, filtrarLinhas(configuracao, url))
+        if (metodo === 'GET') {
+          if (estado.falharObterConfiguracao) {
+            return responderJson(route, 500, { message: 'Falha ao carregar configuração' })
+          }
+          return responderTabela(route, filtrarLinhas(configuracao, url))
+        }
         if (metodo === 'PATCH') {
+          if (estado.falharSalvarConfiguracao) {
+            return responderJson(route, 500, { message: 'Falha ao salvar configuração' })
+          }
           if (!pessoa.admin) return responderTabela(route, [])
           const patch = JSON.parse(req.postData() ?? '{}') as Partial<ConfiguracaoLinha>
           if ('aluguel_total_centavos' in patch) {
@@ -488,10 +506,14 @@ export async function instalarSupabaseFalso(page: Page) {
         }
 
         if (metodo === 'PATCH') {
+          const patch = JSON.parse(req.postData() ?? '{}') as Partial<DespesaLinha>
+          patchesDespesas.push({ url: req.url(), corpo: patch })
+          if (estado.aguardarAntesDeUpdateDespesa) {
+            await estado.aguardarAntesDeUpdateDespesa()
+          }
           if (estado.falharUpdateDespesa) {
             return responderJson(route, 500, { code: 'XX000', message: 'Erro simulado ao gravar' })
           }
-          const patch = JSON.parse(req.postData() ?? '{}') as Partial<DespesaLinha>
           if ('autor_id' in patch || 'criada_em' in patch || 'decidida_em' in patch) {
             return responderJson(route, 400, { code: 'P0001', message: 'Identificação, autoria e datas são controladas pelo banco' })
           }

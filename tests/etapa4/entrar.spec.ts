@@ -84,6 +84,8 @@ test.describe('Tela Entrar e sessão', () => {
 
     sb.falharListarPessoas = false
     await tentarDeNovo.click()
+    await expect(page.getByRole('button', { name: 'Lançar despesa' })).toBeVisible()
+    await page.getByRole('navigation').getByRole('button', { name: 'Lançar' }).click()
     await expect(page.getByRole('button', { name: 'Tirar foto' })).toBeVisible()
 
     const medidas = await page.evaluate(() => {

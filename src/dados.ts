@@ -12,12 +12,18 @@ export type Categoria =
   | 'outros'
 export type TipoDocumento = 'nota' | 'pix' | 'sem_comprovante'
 
+export type Familia = {
+  id: string
+  nome: string
+}
+
 export type Pessoa = {
   id: string
   authId: string | null
   nome: string
   familiaId: string
   pagante: boolean
+  participaDasProprias: boolean
   admin: boolean
 }
 
@@ -106,6 +112,7 @@ type LinhaPessoa = {
   nome: string
   familia_id: string
   pagante: boolean
+  participa_das_proprias?: boolean
   admin: boolean
 }
 
@@ -133,6 +140,7 @@ function mapearPessoa(l: LinhaPessoa): Pessoa {
     nome: l.nome,
     familiaId: l.familia_id,
     pagante: l.pagante,
+    participaDasProprias: Boolean(l.participa_das_proprias),
     admin: l.admin,
   }
 }
@@ -194,6 +202,17 @@ export async function entrarComCodigo(usuario: string, codigo: string): Promise<
 
 export async function sairDaConta(): Promise<void> {
   await supabase.auth.signOut()
+}
+
+export async function listarFamilias(): Promise<Familia[]> {
+  const { data, error } = await supabase
+    .from('familias')
+    .select('*')
+    .order('nome', { ascending: true })
+  if (error || !data) {
+    throw new Error('Não foi possível carregar as famílias.')
+  }
+  return data as Familia[]
 }
 
 export async function listarPessoas(): Promise<Pessoa[]> {
@@ -322,6 +341,79 @@ export async function atualizarDespesa(id: string, dados: AtualizacaoDespesa): P
     throw new Error('Não foi possível salvar as alterações.')
   }
   return mapearDespesa(data as LinhaDespesa)
+}
+
+export async function obterConfiguracao(): Promise<{ aluguelTotalCentavos: number | null }> {
+  const { data, error } = await supabase.from('configuracao').select('*').eq('id', true).single()
+  if (error || !data) {
+    throw new Error('Não foi possível carregar os dados do aluguel.')
+  }
+  return {
+    aluguelTotalCentavos: (data as { aluguel_total_centavos: number | null }).aluguel_total_centavos,
+  }
+}
+
+export async function salvarAluguelTotal(aluguelTotalCentavos: number | null): Promise<number | null> {
+  const { data, error } = await supabase
+    .from('configuracao')
+    .update({ aluguel_total_centavos: aluguelTotalCentavos })
+    .eq('id', true)
+    .select('*')
+    .single()
+  if (error || !data) {
+    throw new Error('Não foi possível salvar o valor do aluguel.')
+  }
+  return (data as { aluguel_total_centavos: number | null }).aluguel_total_centavos
+}
+
+export async function contarPendentes(): Promise<number> {
+  const { data, error } = await supabase.from('despesas').select('id').eq('situacao', 'pendente')
+  if (error || !data) return 0
+  return data.length
+}
+
+export type ResultadoDecisao = { mudou: false; despesa: Despesa } | { mudou: true }
+
+export async function aprovarDespesa(id: string, atualizadaEm: string): Promise<ResultadoDecisao> {
+  const { data, error } = await supabase
+    .from('despesas')
+    .update({ situacao: 'aprovada' })
+    .eq('id', id)
+    .eq('situacao', 'pendente')
+    .eq('atualizada_em', atualizadaEm)
+    .select('*')
+  if (error) {
+    throw new Error('Não foi possível aprovar a despesa. Tente novamente.')
+  }
+  if (!data || data.length === 0) {
+    return { mudou: true }
+  }
+  return { mudou: false, despesa: mapearDespesa(data[0] as LinhaDespesa) }
+}
+
+export async function recusarDespesa(
+  id: string,
+  atualizadaEm: string,
+  motivoRecusa: string,
+): Promise<ResultadoDecisao> {
+  const motivoLimpo = motivoRecusa.trim()
+  if (!motivoLimpo) {
+    throw new Error('Informe o motivo da recusa.')
+  }
+  const { data, error } = await supabase
+    .from('despesas')
+    .update({ situacao: 'recusada', motivo_recusa: motivoLimpo })
+    .eq('id', id)
+    .eq('situacao', 'pendente')
+    .eq('atualizada_em', atualizadaEm)
+    .select('*')
+  if (error) {
+    throw new Error('Não foi possível recusar a despesa. Tente novamente.')
+  }
+  if (!data || data.length === 0) {
+    return { mudou: true }
+  }
+  return { mudou: false, despesa: mapearDespesa(data[0] as LinhaDespesa) }
 }
 
 export async function excluirDespesa(id: string, anexoPath: string | null): Promise<void> {

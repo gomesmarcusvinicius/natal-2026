@@ -28,6 +28,23 @@ type Props = {
   eu: Pessoa
   pessoas: Pessoa[]
   versaoLista?: number
+  aoSincronizarPendentes?: (qtd: number) => void
+}
+
+export async function abrirComprovanteEmNovaAba(caminho: string): Promise<void> {
+  const novaAba = window.open('', '_blank')
+  try {
+    const url = await criarUrlComprovante(caminho)
+    if (novaAba) {
+      novaAba.opener = null
+      novaAba.location.href = url
+    } else {
+      window.location.assign(url)
+    }
+  } catch (falha) {
+    novaAba?.close()
+    throw falha
+  }
 }
 
 function iconeSituacao(situacao: Situacao): string {
@@ -36,7 +53,7 @@ function iconeSituacao(situacao: Situacao): string {
   return '•'
 }
 
-export function Despesas({ authId, eu, pessoas, versaoLista = 0 }: Props) {
+export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPendentes }: Props) {
   const [despesas, setDespesas] = useState<Despesa[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erroLista, setErroLista] = useState<string | null>(null)
@@ -118,22 +135,18 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0 }: Props) {
     selecionada?.anexoPath && (eu.admin || selecionada.autorId === eu.id),
   )
 
+  useEffect(() => {
+    aoSincronizarPendentes?.(despesas.filter(d => d.situacao === 'pendente').length)
+  }, [despesas, aoSincronizarPendentes])
+
   async function abrirComprovante(caminho: string) {
     if (carregandoUrl) return
-    const novaAba = window.open('', '_blank')
     setCarregandoUrl(true)
     setErroUrl(null)
     setErroAcao(null)
     try {
-      const url = await criarUrlComprovante(caminho)
-      if (novaAba) {
-        novaAba.opener = null
-        novaAba.location.href = url
-      } else {
-        window.location.assign(url)
-      }
+      await abrirComprovanteEmNovaAba(caminho)
     } catch (falha) {
-      novaAba?.close()
       setErroUrl(
         falha instanceof Error ? falha.message : 'Não foi possível abrir o comprovante.',
       )
