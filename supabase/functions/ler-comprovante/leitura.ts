@@ -6,13 +6,18 @@ const categorias = z.enum(['aluguel', 'alimentacao', 'decoracao', 'transporte', 
 const Esquema = z.object({
   tipoDocumento: z.enum(['nota', 'pix']).nullable().catch(null),
   valor: z.string().nullable(),
+  pagador: z.string().nullable().catch(null),
+  valoresMarcados: z.array(z.string()).catch([]),
   data: z.string().nullable(),
   descricao: z.string().nullable(),
   categoria: categorias.nullable().catch(null),
 })
 
 type Extraido = z.infer<typeof Esquema>
-export type Leitura = Omit<Extraido, 'valor'> & { valorCentavos: number | null }
+export type Leitura = Omit<Extraido, 'valor' | 'valoresMarcados'> & {
+  valorCentavos: number | null
+  somenteMarcados: boolean
+}
 
 type Resultado<T> = PromiseLike<{ data: T; error?: unknown }>
 type Dependencias = {
@@ -44,9 +49,22 @@ function centavos(valor: string | null) {
   return inteiro >= 1 && inteiro <= 2147483647 ? inteiro : null
 }
 
+function somarMarcados(valores: string[], totalCentavos: number | null) {
+  let somaCentavos = 0
+  for (const valor of valores) {
+    const itemCentavos = centavos(valor)
+    if (itemCentavos === null) return null
+    somaCentavos += itemCentavos
+    if (somaCentavos > (totalCentavos ?? 2147483647)) return null
+  }
+  return somaCentavos
+}
+
+const textoCurto = z.string().trim().min(1).transform(s => [...s].slice(0, 200).join('')).nullable().catch(null)
 const validar = Esquema.extend({
   data: z.iso.date().refine(d => !d.startsWith('0000')).nullable().catch(null),
-  descricao: z.string().trim().min(1).transform(s => [...s].slice(0, 200).join('')).nullable().catch(null),
+  descricao: textoCurto,
+  pagador: textoCurto,
   valor: Esquema.shape.valor.catch(null),
 })
 
@@ -69,6 +87,12 @@ async function ler(client: Dependencias['client'], bytes: Uint8Array, pdf: boole
 Extraia o TOTAL pago em reais como texto exatamente como impresso, só números e separadores,
 sem subtotal, troco ou desconto. Use a data da compra ou transferência em aaaa-mm-dd.
 Na descrição, informe o estabelecimento ou recebedor em até 200 caracteres.
+Em pagador, transcreva o nome de quem enviou o Pix como impresso. Use null em nota ou se incerto.
+Em valoresMarcados, liste como texto o preço final impresso de cada item destacado à mão
+(circulado, sublinhado ou assinalado a caneta ou em edição da foto). Use quantidade vezes
+preço unitário, nunca o unitário isolado. Não some os itens. Use "?" para cada valor ilegível.
+Ignore destaques no total da nota, marcas impressas, dobras e riscos acidentais.
+Se não houver itens destacados, use [].
 Use null em qualquer campo incerto e na categoria se não estiver claro o que foi comprado.`,
     messages: [{ role: 'user', content: [
       pdf ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } }
@@ -79,8 +103,15 @@ Use null em qualquer campo incerto e na categoria se não estiver claro o que fo
   if (r.stop_reason !== 'end_turn') return null
   const resultado = validar.safeParse(r.parsed_output)
   if (!resultado.success) return null
-  const { valor, ...campos } = resultado.data
-  return { ...campos, valorCentavos: centavos(valor) }
+  const { valor, valoresMarcados, pagador, ...campos } = resultado.data
+  const totalCentavos = centavos(valor)
+  const somenteMarcados = valoresMarcados.length > 0
+  return {
+    ...campos,
+    pagador: campos.tipoDocumento === 'pix' ? pagador : null,
+    somenteMarcados,
+    valorCentavos: somenteMarcados ? somarMarcados(valoresMarcados, totalCentavos) : totalCentavos,
+  }
 }
 
 export async function atender(req: Request, dependencias: Dependencias): Promise<Response> {
@@ -105,7 +136,7 @@ export async function atender(req: Request, dependencias: Dependencias): Promise
 
     const cota = await supabase.rpc('registrar_leitura')
     if (cota.error || typeof cota.data !== 'boolean') return erro(503, 'Não consegui verificar o limite.')
-    if (!cota.data) return erro(429, 'Limite de 30 leituras por dia atingido.')
+    if (!cota.data) return erro(429, 'Limite de leituras de hoje atingido.')
     const leitura = await ler(dependencias.client, bytes, pdf)
     if (leitura) return Response.json(leitura, { headers: cors })
   } catch (falha) {

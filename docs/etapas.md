@@ -41,3 +41,9 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - **Devolvido ao Antigravity e corrigido (6 falhas):** comprovante apagado ao trocar de aba no envio; despesa acusada de duplicar a si mesma após queda de rede; valor antigo gravado após correção; digitação perdida ao trocar de aba; arquivo novo apagado quando a resposta se perdia; link do comprovante vencido.
 - Quatro dessas falhas foram provadas pelo líder antes da correção; os testes ficaram em `tests/etapa4/rede.spec.ts`.
 - **Fragilidades conhecidas:** quedas de rede podem deixar arquivos sobrando no Supabase (inofensivo). Câmera, foto HEIC e abertura do comprovante não foram testadas em iPhone e Android reais.
+
+## Tarefa 5b, parte da leitura: itens marcados, pagador do Pix e limite do administrador
+- **Resultado:** etapa 3 com 49 de 49, etapas 1 a 3 juntas com 135 de 135. Publicado no Supabase real (migração 0003 e função).
+- **Teste real:** os mesmos 4 comprovantes, 2 vezes cada, todos certos em 4 a 6 segundos. Nota com 2 itens circulados devolveu a soma deles. Pix devolveu quem enviou.
+- **Fragilidades conhecidas:** só um exemplo real de nota circulada foi testado. O limite de 150 do administrador foi testado só em banco local.
+- **Falta:** as telas usarem os campos novos, depois da etapa 5.

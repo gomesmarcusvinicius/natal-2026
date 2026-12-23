@@ -45,7 +45,7 @@ function simular(saida: unknown = nota, arquivo = jpeg) {
 test('nota em JPEG, somente após validar a sessão, baixar e contar', async () => {
   const { chamar, getUser, download, rpc, parse } = simular()
   expect(await (await chamar()).json()).toEqual({ tipoDocumento: 'nota', valorCentavos: 123456,
-    data: nota.data, descricao: nota.descricao, categoria: nota.categoria })
+    data: nota.data, descricao: nota.descricao, categoria: nota.categoria, pagador: null, somenteMarcados: false })
   expect(getUser).toHaveBeenCalledBefore(download)
   expect(download).toHaveBeenCalledWith(caminho)
   expect(download).toHaveBeenCalledBefore(rpc)
@@ -73,7 +73,7 @@ test.each([['1234.56', 123456], ['1234,56', 123456], ['0,01', 1], ['21474836,47'
   'converte %s e descarta campos inválidos', async (valor, valorCentavos) => {
     const { chamar } = simular({ ...nota, valor, descricao: ' ', categoria: 'outros', data: '2026-02-29' })
     expect(await (await chamar()).json()).toEqual({ tipoDocumento: 'nota', valorCentavos,
-      descricao: null, categoria: null, data: null })
+      descricao: null, categoria: null, data: null, pagador: null, somenteMarcados: false })
   })
 
 test('preserva os primeiros 200 caracteres da descrição e descarta categoria desconhecida', async () => {
@@ -85,7 +85,31 @@ test('preserva os primeiros 200 caracteres da descrição e descarta categoria d
 test('ilegível admite todos os campos nulos', async () => {
   const { chamar } = simular({ tipoDocumento: null, valor: null, descricao: null, categoria: null, data: null })
   expect(await (await chamar()).json()).toEqual({ tipoDocumento: null, valorCentavos: null,
-    descricao: null, categoria: null, data: null })
+    descricao: null, categoria: null, data: null, pagador: null, somenteMarcados: false })
+})
+
+test.each([
+  ['pix', '  Lua Azul  ', 'Lua Azul'],
+  ['pix', 'x'.repeat(199) + '🌙y', 'x'.repeat(199) + '🌙'],
+  ['pix', '  ', null], ['pix', 42, null], ['nota', 'Lua Azul', null],
+] as const)('valida pagador de %s (caso %#)', async (tipoDocumento, pagador, esperado) => {
+  const { chamar } = simular({ ...nota, tipoDocumento, pagador })
+  expect(await (await chamar()).json()).toMatchObject({ pagador: esperado })
+})
+
+test.each([
+  ['50', ['R$ 12,01', '2.99'], 1500, true],
+  ['50', ['25', '25'], 5000, true],
+  ['50', ['25', '25,01'], null, true],
+  ['50', ['25', '?'], null, true],
+  [null, ['1.234,56'], 123456, true],
+  [null, ['21474836,47', '0,01'], null, true],
+  ['50', [], 5000, false], ['50', '25', 5000, false], ['50', ['25', 3], 5000, false],
+] as const)('calcula itens marcados (caso %#)', async (valor, valoresMarcados, valorCentavos, somenteMarcados) => {
+  const { chamar } = simular({ ...nota, valor, valoresMarcados })
+  const leitura = await (await chamar()).json()
+  expect(leitura).toMatchObject({ valorCentavos, somenteMarcados })
+  expect(leitura).not.toHaveProperty('valoresMarcados')
 })
 
 test('método e corpo antes da sessão, caminho depois', async () => {
@@ -114,7 +138,9 @@ test('arquivo alheio, assinatura inválida e excesso de tamanho não consomem co
 test('31ª leitura ou erro do banco impede chamada à IA', async () => {
   const { chamar, rpc, parse } = simular()
   rpc.mockResolvedValueOnce({ data: false }).mockResolvedValueOnce({ error: {} })
-  expect((await chamar()).status).toBe(429)
+  const resposta = await chamar()
+  expect(resposta.status).toBe(429)
+  expect(await resposta.json()).toEqual({ erro: 'Limite de leituras de hoje atingido.' })
   expect((await chamar()).status).toBeGreaterThanOrEqual(500)
   expect(parse).not.toHaveBeenCalled()
 })
