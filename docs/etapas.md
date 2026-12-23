@@ -81,3 +81,9 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - **Conferido no site real, com três contas fictícias já removidas:** entrar, código errado, ler nota (5,5 s), lançar, ver comprovante, aprovar, recusar, corrigir, reenviar, rateio, Painel e sessão mantida ao recarregar.
 - **Segurança conferida:** visitante não lê nenhuma tabela nem abre comprovante; cadastro público desligado.
 - **Falta:** criar os 17 acessos, lançar as parcelas do aluguel e testar em celular real.
+
+## Tarefa 5e: revisão do Antigravity e correções
+- O Antigravity voltou, revisou as telas feitas pelo líder e corrigiu 9 itens. O líder corrigiu o campo Código (letras duplicadas em teclados Android). Tudo junto: 199 de 199 (148 + 51).
+- Mudou: comprovante abre dentro do app; administrador pode recusar despesa já aprovada; nomes sob os avatares; seta e data visíveis no iPhone; ações rápidas funcionam com formulário vazio; rolagem volta ao topo.
+- **Encontrado pelo líder na conferência, com testes que falhavam:** depois de cancelar um rascunho, Tirar foto não abria; renovar a sessão jogava a tela para o topo. Os dois corrigidos.
+- **Falta:** conferir em iPhone e Android reais.

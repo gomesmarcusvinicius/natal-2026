@@ -177,6 +177,7 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
 
   const [anexoPath, setAnexoPath] = useState<string | null>(null)
   const [avisoLeitura, setAvisoLeitura] = useState<string | null>(null)
+  const [avisoEmAndamento, setAvisoEmAndamento] = useState<string | null>(null)
   const [pagadorLido, setPagadorLido] = useState<string | null>(null)
 
   const [valor, setValor] = useState('')
@@ -231,6 +232,7 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
     setPagadorLido(null)
     setTipoDocumento(comComprovante ? '' : 'sem_comprovante')
     setErroFormulario(null)
+    setAvisoEmAndamento(null)
     setParecidas([])
   }
 
@@ -238,21 +240,60 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
     setErroEscolha(null)
     setArquivoPendenteTentativa(null)
     setAvisoLeitura(null)
+    setAvisoEmAndamento(null)
     prepararNovoFormulario(false, null)
     setModo('formulario')
   }
 
-  // Só na escolha inicial: um lançamento já em andamento não pode ser apagado.
+  const temRascunho =
+    modo === 'enviando-arquivo' ||
+    modo === 'lendo' ||
+    (modo === 'formulario' && Boolean(
+      anexoPath ||
+        valor.trim() ||
+        data ||
+        descricao.trim() ||
+        categoria ||
+        pagoPorId !== eu.id ||
+        tipoDocumento !== 'sem_comprovante',
+    ))
+
   useImperativeHandle(acoes, () => ({
-    tirarFoto: () => refCamera.current?.click(),
-    escolherArquivo: () => refArquivo.current?.click(),
+    tirarFoto: () => {
+      if (temRascunho) {
+        setAvisoEmAndamento(
+          'Você tem um lançamento em andamento. Envie ou cancele para usar outro comprovante.',
+        )
+        return
+      }
+      setAvisoEmAndamento(null)
+      if (modo !== 'escolha') {
+        setModo('escolha')
+      }
+      refCamera.current?.click()
+    },
+    escolherArquivo: () => {
+      if (temRascunho) {
+        setAvisoEmAndamento(
+          'Você tem um lançamento em andamento. Envie ou cancele para usar outro comprovante.',
+        )
+        return
+      }
+      setAvisoEmAndamento(null)
+      if (modo !== 'escolha') {
+        setModo('escolha')
+      }
+      refArquivo.current?.click()
+    },
     digitar: () => {
-      if (modo === 'escolha') iniciarSemComprovante()
+      setAvisoEmAndamento(null)
+      if (!temRascunho && modo === 'escolha') iniciarSemComprovante()
     },
   }))
 
   async function processarArquivo(arquivo: File) {
     setErroEscolha(null)
+    setAvisoEmAndamento(null)
     setArquivoPendenteTentativa(arquivo)
     setModo('enviando-arquivo')
 
@@ -357,6 +398,7 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
     setParecidas([])
     setErroFormulario(null)
     setAvisoLeitura(null)
+    setAvisoEmAndamento(null)
     setModo('escolha')
     if (pendente) {
       await apagarComprovante(pendente).catch(() => {})
@@ -482,6 +524,36 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
 
   const avisoData = avisoParaData(data)
 
+  const entradasArquivo = (
+    <>
+      <label hidden htmlFor="entrada-camera-lancar">
+        Tirar foto
+      </label>
+      <input
+        ref={refCamera}
+        id="entrada-camera-lancar"
+        hidden
+        type="file"
+        accept="image/*"
+        capture="environment"
+        tabIndex={-1}
+        onChange={aoSelecionarArquivo}
+      />
+      <label hidden htmlFor="entrada-arquivo-lancar">
+        Escolher arquivo
+      </label>
+      <input
+        ref={refArquivo}
+        id="entrada-arquivo-lancar"
+        hidden
+        type="file"
+        accept="image/*,application/pdf"
+        tabIndex={-1}
+        onChange={aoSelecionarArquivo}
+      />
+    </>
+  )
+
   if (modo === 'escolha') {
     return (
       <section
@@ -490,6 +562,7 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
         onDragOver={e => e.preventDefault()}
         onDrop={aoSoltarArquivo}
       >
+        {entradasArquivo}
         <h2 id="titulo-lancar" className="titulo-secao">
           Lançar despesa
         </h2>
@@ -507,19 +580,6 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
             <Icone nome="camera" />
             Tirar foto
           </button>
-          <label hidden htmlFor="entrada-camera-lancar">
-            Tirar foto
-          </label>
-          <input
-            ref={refCamera}
-            id="entrada-camera-lancar"
-            hidden
-            type="file"
-            accept="image/*"
-            capture="environment"
-            tabIndex={-1}
-            onChange={aoSelecionarArquivo}
-          />
 
           <button
             type="button"
@@ -529,18 +589,6 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
             <Icone nome="arquivo" />
             Escolher arquivo
           </button>
-          <label hidden htmlFor="entrada-arquivo-lancar">
-            Escolher arquivo
-          </label>
-          <input
-            ref={refArquivo}
-            id="entrada-arquivo-lancar"
-            hidden
-            type="file"
-            accept="image/*,application/pdf"
-            tabIndex={-1}
-            onChange={aoSelecionarArquivo}
-          />
 
           <button
             type="button"
@@ -575,6 +623,8 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
   if (modo === 'enviando-arquivo') {
     return (
       <div className="caixa-estado" role="status">
+        {entradasArquivo}
+        {avisoEmAndamento && <div className="alerta-aviso">{avisoEmAndamento}</div>}
         <p>Enviando comprovante...</p>
       </div>
     )
@@ -583,6 +633,8 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
   if (modo === 'lendo') {
     return (
       <section className="caixa-estado" aria-live="polite">
+        {entradasArquivo}
+        {avisoEmAndamento && <div className="alerta-aviso">{avisoEmAndamento}</div>}
         <p>Lendo comprovante, aguarde até 20 segundos...</p>
         <button type="button" className="botao botao-primario" onClick={pularLeitura}>
           Preencher sem esperar
@@ -600,11 +652,18 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
 
   return (
     <section className="cartao" aria-labelledby="titulo-conferir">
+      {entradasArquivo}
       <h2 id="titulo-conferir" className="titulo-secao">
         Conferir e enviar
       </h2>
 
       <form className="pilha form-colunas" onSubmit={aoSubmeter} noValidate>
+        {avisoEmAndamento && (
+          <div role="status" className="alerta-aviso">
+            {avisoEmAndamento}
+          </div>
+        )}
+
         {avisoLeitura && (
           <div role="status" className="alerta-aviso">
             {avisoLeitura}
@@ -629,16 +688,25 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
 
         <div className="campo">
           <label htmlFor="campo-data">Data</label>
-          <input
-            id="campo-data"
-            type="date"
-            value={data}
-            onChange={e => {
-              setData(e.target.value)
-              setParecidas([])
-            }}
-            disabled={salvando}
-          />
+          <div className="entrada-data">
+            <input
+              id="campo-data"
+              type="date"
+              className={data ? undefined : 'data-vazia'}
+              aria-describedby={!data ? 'ajuda-campo-data' : undefined}
+              value={data}
+              onChange={e => {
+                setData(e.target.value)
+                setParecidas([])
+              }}
+              disabled={salvando}
+            />
+            {!data && (
+              <span id="ajuda-campo-data" className="texto-data-vazia">
+                Escolha a data
+              </span>
+            )}
+          </div>
         </div>
 
         {avisoData && <div className="alerta-aviso">{avisoData}</div>}
@@ -714,14 +782,12 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
               <option value="pix">Pix</option>
             </select>
           ) : (
-            <select
+            <input
               id="campo-tipo-documento"
-              value={tipoDocumento}
-              onChange={e => setTipoDocumento(e.target.value as TipoDocumento)}
-              disabled={salvando}
-            >
-              <option value="sem_comprovante">Sem comprovante</option>
-            </select>
+              type="text"
+              value="Sem comprovante"
+              disabled
+            />
           )}
         </div>
 

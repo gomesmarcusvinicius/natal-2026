@@ -11,6 +11,7 @@ type Props = {
   sinalAtualizacao: number
   aoAbrirAcao: (acao: keyof AcoesLancar) => void
   aoVerDespesas: () => void
+  aoAbrirDespesa: (id: string) => void
   aoSincronizarPendentes: (qtd: number) => void
 }
 
@@ -25,6 +26,7 @@ export function Inicio({
   sinalAtualizacao,
   aoAbrirAcao,
   aoVerDespesas,
+  aoAbrirDespesa,
   aoSincronizarPendentes,
 }: Props) {
   const { dados, erro, recarregar, definirAluguelTotal } = useDadosCasa(
@@ -287,20 +289,26 @@ export function Inicio({
         ) : (
           <ul className="lista-limpa">
             {dados.despesas.slice(0, 5).map(d => (
-              <li key={d.id} className="item-recente">
-                <span className="circulo">
-                  <Icone nome={d.categoria} />
-                </span>
-                <span className="item-recente-texto">
-                  <strong>{d.descricao}</strong>
-                  <span>
-                    {formatarData(d.data)} · {nomes.get(d.pagoPorId) ?? 'Desconhecido'}
+              <li key={d.id}>
+                <button
+                  type="button"
+                  className="item-recente"
+                  onClick={() => aoAbrirDespesa(d.id)}
+                >
+                  <span className="circulo">
+                    <Icone nome={d.categoria} />
                   </span>
-                </span>
-                <span className="item-recente-valor">
-                  <strong>{formatarReais(d.valorCentavos)}</strong>
-                  <span className={`texto-${d.situacao}`}>{ROTULO_SITUACAO[d.situacao]}</span>
-                </span>
+                  <span className="item-recente-texto">
+                    <strong>{d.descricao}</strong>
+                    <span>
+                      {formatarData(d.data)} · {nomes.get(d.pagoPorId) ?? 'Desconhecido'}
+                    </span>
+                  </span>
+                  <span className="item-recente-valor">
+                    <strong>{formatarReais(d.valorCentavos)}</strong>
+                    <span className={`texto-${d.situacao}`}>{ROTULO_SITUACAO[d.situacao]}</span>
+                  </span>
+                </button>
               </li>
             ))}
           </ul>

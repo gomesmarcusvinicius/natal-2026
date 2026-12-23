@@ -1,13 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react'
 import {
   apagarComprovante,
   atualizarDespesa,
   CATEGORIAS,
-  criarUrlComprovante,
   excluirDespesa,
   enviarComprovante,
   listarDespesas,
   listarDespesasAtivas,
+  recusarDespesa,
   ROTULO_CATEGORIA,
   ROTULO_SITUACAO,
   ROTULO_TIPO_DOCUMENTO,
@@ -20,6 +29,7 @@ import {
 import { saoParecidas } from '../duplicidade.ts'
 import { formatarData, formatarReais, lerReais } from '../formato.ts'
 import { useTelaLarga } from '../telaLarga.ts'
+import { Comprovante } from './Comprovante.tsx'
 import { avisoParaData, ordenarPessoasParaPagador, prepararArquivoComprovante } from './Lancar.tsx'
 
 type Filtro = 'todas' | Situacao
@@ -29,23 +39,9 @@ type Props = {
   eu: Pessoa
   pessoas: Pessoa[]
   versaoLista?: number
+  despesaInicialId?: string | null
+  aoConsumirDespesaInicial?: () => void
   aoSincronizarPendentes?: (qtd: number) => void
-}
-
-export async function abrirComprovanteEmNovaAba(caminho: string): Promise<void> {
-  const novaAba = window.open('', '_blank')
-  try {
-    const url = await criarUrlComprovante(caminho)
-    if (novaAba) {
-      novaAba.opener = null
-      novaAba.location.href = url
-    } else {
-      window.location.assign(url)
-    }
-  } catch (falha) {
-    novaAba?.close()
-    throw falha
-  }
 }
 
 function iconeSituacao(situacao: Situacao): string {
@@ -54,18 +50,28 @@ function iconeSituacao(situacao: Situacao): string {
   return '•'
 }
 
-export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPendentes }: Props) {
+export function Despesas({
+  authId,
+  eu,
+  pessoas,
+  versaoLista = 0,
+  despesaInicialId = null,
+  aoConsumirDespesaInicial,
+  aoSincronizarPendentes,
+}: Props) {
   const [despesas, setDespesas] = useState<Despesa[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erroLista, setErroLista] = useState<string | null>(null)
   const [filtro, setFiltro] = useState<Filtro>('todas')
 
-  const [selecionadaId, setSelecionadaId] = useState<string | null>(null)
+  const [selecionadaId, setSelecionadaId] = useState<string | null>(despesaInicialId)
   const [editando, setEditando] = useState(false)
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)
+  const [recusando, setRecusando] = useState(false)
+  const [motivoRecusa, setMotivoRecusa] = useState('')
+  const [avisoConcorrencia, setAvisoConcorrencia] = useState<string | null>(null)
 
-  const [carregandoUrl, setCarregandoUrl] = useState(false)
-  const [erroUrl, setErroUrl] = useState<string | null>(null)
+  const [caminhoComprovante, setCaminhoComprovante] = useState<string | null>(null)
 
   const [ocupadoAcao, setOcupadoAcao] = useState(false)
   const [erroAcao, setErroAcao] = useState<string | null>(null)
@@ -84,8 +90,13 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
   const refTrocaDireta = useRef<HTMLInputElement>(null)
   const refTrocaEdicao = useRef<HTMLInputElement>(null)
   const salvandoEdicaoRef = useRef(false)
+  const recusandoRef = useRef(false)
   const pedidoListaRef = useRef(0)
   const versaoAnteriorRef = useRef(versaoLista)
+  const rolagemListaRef = useRef(0)
+  const acaoRolagemRef = useRef<'detalhe' | 'restaurar' | null>(
+    despesaInicialId ? 'detalhe' : null,
+  )
 
   const mapaNomes = useMemo(() => new Map(pessoas.map(p => [p.id, p.nome])), [pessoas])
   const opcoesPessoas = useMemo(() => ordenarPessoasParaPagador(pessoas, eu.id), [pessoas, eu.id])
@@ -128,10 +139,38 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
       .catch(() => {})
   }, [versaoLista])
 
+  useEffect(() => {
+    if (!despesaInicialId) return
+    setSelecionadaId(despesaInicialId)
+    setEditando(false)
+    setConfirmandoExclusao(false)
+    setRecusando(false)
+    setMotivoRecusa('')
+    setErroAcao(null)
+    setAvisoConcorrencia(null)
+    setParecidas([])
+    acaoRolagemRef.current = 'detalhe'
+    aoConsumirDespesaInicial?.()
+  }, [despesaInicialId, aoConsumirDespesaInicial])
+
   const selecionada = useMemo(
     () => (selecionadaId ? despesas.find(d => d.id === selecionadaId) ?? null : null),
     [despesas, selecionadaId],
   )
+
+  useLayoutEffect(() => {
+    if (larga) {
+      acaoRolagemRef.current = null
+      return
+    }
+    if (selecionada && acaoRolagemRef.current === 'detalhe') {
+      acaoRolagemRef.current = null
+      window.scrollTo(0, 0)
+    } else if (!selecionada && !carregando && acaoRolagemRef.current === 'restaurar') {
+      acaoRolagemRef.current = null
+      window.scrollTo(0, rolagemListaRef.current)
+    }
+  }, [larga, selecionada, carregando])
 
   const podeVerComprovante = Boolean(
     selecionada?.anexoPath && (eu.admin || selecionada.autorId === eu.id),
@@ -141,20 +180,9 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
     aoSincronizarPendentes?.(despesas.filter(d => d.situacao === 'pendente').length)
   }, [despesas, aoSincronizarPendentes])
 
-  async function abrirComprovante(caminho: string) {
-    if (carregandoUrl) return
-    setCarregandoUrl(true)
-    setErroUrl(null)
+  function abrirComprovante(caminho: string) {
     setErroAcao(null)
-    try {
-      await abrirComprovanteEmNovaAba(caminho)
-    } catch (falha) {
-      setErroUrl(
-        falha instanceof Error ? falha.message : 'Não foi possível abrir o comprovante.',
-      )
-    } finally {
-      setCarregandoUrl(false)
-    }
+    setCaminhoComprovante(caminho)
   }
 
   const despesasFiltradas = useMemo(() => {
@@ -163,20 +191,31 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
   }, [despesas, filtro])
 
   function abrirDetalhe(d: Despesa) {
+    if (!larga) {
+      rolagemListaRef.current = window.scrollY
+      acaoRolagemRef.current = 'detalhe'
+    }
     setSelecionadaId(d.id)
     setEditando(false)
     setConfirmandoExclusao(false)
+    setRecusando(false)
+    setMotivoRecusa('')
     setErroAcao(null)
-    setErroUrl(null)
+    setAvisoConcorrencia(null)
     setParecidas([])
   }
 
   function voltarParaLista() {
+    if (!larga) {
+      acaoRolagemRef.current = 'restaurar'
+    }
     setSelecionadaId(null)
     setEditando(false)
     setConfirmandoExclusao(false)
+    setRecusando(false)
+    setMotivoRecusa('')
     setErroAcao(null)
-    setErroUrl(null)
+    setAvisoConcorrencia(null)
     setParecidas([])
   }
 
@@ -190,8 +229,10 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
     setArquivoEdicaoNovo(null)
     setParecidas([])
     setErroAcao(null)
-    setErroUrl(null)
+    setAvisoConcorrencia(null)
     setConfirmandoExclusao(false)
+    setRecusando(false)
+    setMotivoRecusa('')
     setEditando(true)
   }
 
@@ -202,7 +243,6 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
 
     setOcupadoAcao(true)
     setErroAcao(null)
-    setErroUrl(null)
     const anexoAntigo = selecionada.anexoPath
     try {
       const preparado = await prepararArquivoComprovante(arquivo)
@@ -352,6 +392,55 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
     void salvarEdicao(false)
   }
 
+  async function confirmarRecusaAprovada() {
+    if (!selecionada || !eu.admin || selecionada.situacao !== 'aprovada' || recusandoRef.current) {
+      return
+    }
+    const motivoLimpo = motivoRecusa.trim()
+    if (!motivoLimpo) {
+      setErroAcao('Informe o motivo da recusa.')
+      return
+    }
+
+    recusandoRef.current = true
+    setOcupadoAcao(true)
+    setErroAcao(null)
+    setAvisoConcorrencia(null)
+    try {
+      const resultado = await recusarDespesa(
+        selecionada.id,
+        selecionada.atualizadaEm,
+        motivoLimpo,
+        'aprovada',
+      )
+      if (resultado.mudou) {
+        setAvisoConcorrencia(
+          'Esta despesa mudou (foi alterada ou removida) enquanto você analisava. Confira os dados atualizados.',
+        )
+        setRecusando(false)
+        setMotivoRecusa('')
+        const pedido = ++pedidoListaRef.current
+        const lista = await listarDespesas()
+        if (pedidoListaRef.current === pedido) {
+          setDespesas(lista)
+        }
+        return
+      }
+      setDespesas(atual =>
+        atual.map(item => (item.id === selecionada.id ? resultado.despesa : item)),
+      )
+      setRecusando(false)
+      setMotivoRecusa('')
+    } catch (falha) {
+      setErroAcao(
+        falha instanceof Error ? falha.message : 'Não foi possível recusar a despesa.',
+      )
+    } finally {
+      recusandoRef.current = false
+      setOcupadoAcao(false)
+    }
+  }
+
   async function confirmarExclusao() {
     if (!selecionada || ocupadoAcao) return
     setOcupadoAcao(true)
@@ -423,16 +512,25 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
 
           <div className="campo">
             <label htmlFor="edicao-data">Data</label>
-            <input
-              id="edicao-data"
-              type="date"
-              value={data}
-              onChange={e => {
-                setData(e.target.value)
-                setParecidas([])
-              }}
-              disabled={ocupadoAcao}
-            />
+            <div className="entrada-data">
+              <input
+                id="edicao-data"
+                type="date"
+                className={data ? undefined : 'data-vazia'}
+                aria-describedby={!data ? 'ajuda-edicao-data' : undefined}
+                value={data}
+                onChange={e => {
+                  setData(e.target.value)
+                  setParecidas([])
+                }}
+                disabled={ocupadoAcao}
+              />
+              {!data && (
+                <span id="ajuda-edicao-data" className="texto-data-vazia">
+                  Escolha a data
+                </span>
+              )}
+            </div>
           </div>
 
           {avisoData && <div className="alerta-aviso">{avisoData}</div>}
@@ -502,14 +600,12 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
                 <option value="pix">Pix</option>
               </select>
             ) : (
-              <select
+              <input
                 id="edicao-tipo-documento"
-                value={tipoDocumento}
-                onChange={e => setTipoDocumento(e.target.value as TipoDocumento)}
-                disabled={ocupadoAcao}
-              >
-                <option value="sem_comprovante">Sem comprovante</option>
-              </select>
+                type="text"
+                value="Sem comprovante"
+                disabled
+              />
             )}
           </div>
 
@@ -629,6 +725,12 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
             </span>
           </div>
 
+          {avisoConcorrencia && (
+            <div role="alert" className="alerta-aviso">
+              {avisoConcorrencia}
+            </div>
+          )}
+
           {selecionada.situacao === 'recusada' && selecionada.motivoRecusa && (
             <div className="alerta-erro">
               Motivo da recusa: {selecionada.motivoRecusa}
@@ -669,21 +771,14 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
           </div>
 
           {podeVerComprovante && selecionada.anexoPath && (
-            <div className="pilha">
-              <button
-                type="button"
-                className="botao botao-secundario"
-                onClick={() => void abrirComprovante(selecionada.anexoPath!)}
-                disabled={carregandoUrl || ocupadoAcao}
-              >
-                {carregandoUrl ? 'Abrindo comprovante...' : 'Ver comprovante'}
-              </button>
-              {erroUrl && (
-                <div role="alert" className="alerta-erro">
-                  {erroUrl}
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              className="botao botao-secundario"
+              onClick={() => abrirComprovante(selecionada.anexoPath!)}
+              disabled={ocupadoAcao}
+            >
+              Ver comprovante
+            </button>
           )}
 
           {erroAcao && (
@@ -692,7 +787,7 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
             </div>
           )}
 
-          {podeModificar && !confirmandoExclusao && (
+          {podeModificar && !confirmandoExclusao && !recusando && (
             <div className="pilha-botoes">
               <button
                 type="button"
@@ -729,6 +824,21 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
                 </>
               )}
 
+              {eu.admin && selecionada.situacao === 'aprovada' && (
+                <button
+                  type="button"
+                  className="botao botao-perigo"
+                  onClick={() => {
+                    setErroAcao(null)
+                    setAvisoConcorrencia(null)
+                    setRecusando(true)
+                  }}
+                  disabled={ocupadoAcao}
+                >
+                  Recusar
+                </button>
+              )}
+
               <button
                 type="button"
                 className="botao botao-perigo"
@@ -737,6 +847,42 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
               >
                 Excluir
               </button>
+            </div>
+          )}
+
+          {eu.admin && selecionada.situacao === 'aprovada' && recusando && (
+            <div className="pilha">
+              <div className="campo">
+                <label htmlFor="motivo-recusa-despesa">Motivo da recusa</label>
+                <textarea
+                  id="motivo-recusa-despesa"
+                  rows={2}
+                  value={motivoRecusa}
+                  onChange={e => setMotivoRecusa(e.target.value)}
+                  disabled={ocupadoAcao}
+                />
+              </div>
+              <div className="pilha-botoes">
+                <button
+                  type="button"
+                  className="botao botao-perigo"
+                  onClick={() => void confirmarRecusaAprovada()}
+                  disabled={ocupadoAcao}
+                >
+                  {ocupadoAcao ? 'Recusando...' : 'Confirmar recusa'}
+                </button>
+                <button
+                  type="button"
+                  className="botao botao-secundario"
+                  onClick={() => {
+                    setRecusando(false)
+                    setErroAcao(null)
+                  }}
+                  disabled={ocupadoAcao}
+                >
+                  Cancelar
+                </button>
+              </div>
             </div>
           )}
 
@@ -773,18 +919,38 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
     { valor: 'recusada', rotulo: 'Recusadas' },
   ]
 
+  const dialogoComprovante = caminhoComprovante && (
+    <Comprovante
+      caminho={caminhoComprovante}
+      aoFechar={() => setCaminhoComprovante(null)}
+    />
+  )
+
   const painel =
     selecionada && (editando ? mostrarEdicao(selecionada) : mostrarDetalhe(selecionada))
-  if (painel && !larga) return painel
+  if (painel && !larga) {
+    return (
+      <>
+        {painel}
+        {dialogoComprovante}
+      </>
+    )
+  }
 
-  // No computador a lista fica visível durante a edição: travada, para um clique não apagar o que foi digitado.
-  const listaTravada = editando || ocupadoAcao
+  // No computador a lista fica visível durante a edição ou recusa: travada, para um clique não apagar o que foi digitado.
+  const listaTravada = editando || recusando || ocupadoAcao
 
   const lista = (
     <section aria-labelledby="titulo-lista-despesas">
       <h2 id="titulo-lista-despesas" className="titulo-tela">
         Despesas
       </h2>
+
+      {!selecionada && avisoConcorrencia && (
+        <div role="alert" className="alerta-aviso" style={{ marginBottom: 14 }}>
+          {avisoConcorrencia}
+        </div>
+      )}
 
       <div className="filtros" role="group" aria-label="Filtrar despesas por situação">
         {opcoesFiltro.map(opcao => (
@@ -837,7 +1003,14 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
     </section>
   )
 
-  if (!larga) return lista
+  if (!larga) {
+    return (
+      <>
+        {lista}
+        {dialogoComprovante}
+      </>
+    )
+  }
   return (
     <div className="lista-e-detalhe">
       {lista}
@@ -846,6 +1019,7 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
           <p>Escolha uma despesa para ver os detalhes.</p>
         </div>
       )}
+      {dialogoComprovante}
     </div>
   )
 }

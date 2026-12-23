@@ -36,7 +36,7 @@ test('Painel: visões, avatares que mudam de tamanho, perfil da pessoa, situaç�
   await expect(page.getByTestId('painel-previsao')).toContainText('média de R$ 350,00 por dia')
 
   // Tocar no avatar abre o perfil, e a foto cresce
-  const avatar = page.getByRole('list', { name: 'Pessoas' }).locator('button[title="Bia Araújo"] .avatar')
+  const avatar = page.getByRole('list', { name: 'Pessoas' }).locator('button', { hasText: 'Bia' }).locator('.avatar')
   const lado = async () => (await avatar.boundingBox())!.width
   await expect.poll(lado).toBe(44)
   await page.getByRole('button', { name: 'Ver perfil de Bia Araújo' }).click()

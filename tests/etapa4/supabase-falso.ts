@@ -319,6 +319,7 @@ export async function instalarSupabaseFalso(page: Page) {
     }
 
     if (url.pathname.startsWith('/storage/v1/object/sign/comprovantes/')) {
+      if (metodo === 'GET') return route.fallback()
       const auth = autenticar(route)
       if (!auth?.pessoa) return responderJson(route, 403, { error: 'Forbidden', message: 'Sem permissão' })
       const caminho = decodeURIComponent(url.pathname.replace('/storage/v1/object/sign/comprovantes/', ''))

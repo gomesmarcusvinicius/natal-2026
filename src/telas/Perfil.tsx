@@ -8,6 +8,10 @@ function iniciais(nome: string): string {
   return (partes[0]!.charAt(0) + partes[partes.length - 1]!.charAt(0)).toUpperCase()
 }
 
+export function primeiroNome(nome: string): string {
+  return nome.trim().split(/\s+/)[0] ?? nome
+}
+
 export function Avatar({ nome, grande = false }: { nome: string; grande?: boolean }) {
   return (
     <span className={grande ? 'avatar avatar-grande' : 'avatar'} aria-hidden="true">

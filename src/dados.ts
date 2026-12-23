@@ -400,6 +400,7 @@ export async function recusarDespesa(
   id: string,
   atualizadaEm: string,
   motivoRecusa: string,
+  situacaoEsperada: 'pendente' | 'aprovada' = 'pendente',
 ): Promise<ResultadoDecisao> {
   const motivoLimpo = motivoRecusa.trim()
   if (!motivoLimpo) {
@@ -409,7 +410,7 @@ export async function recusarDespesa(
     .from('despesas')
     .update({ situacao: 'recusada', motivo_recusa: motivoLimpo })
     .eq('id', id)
-    .eq('situacao', 'pendente')
+    .eq('situacao', situacaoEsperada)
     .eq('atualizada_em', atualizadaEm)
     .select('*')
   if (error) {

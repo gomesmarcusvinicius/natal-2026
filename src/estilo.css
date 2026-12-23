@@ -88,7 +88,7 @@ p {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   max-width: 760px;
   margin: 0 auto;
   padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 4px;
@@ -101,6 +101,14 @@ p {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (max-width: 359px) {
+  .cabecalho {
+    gap: 6px;
+    padding-inline: 12px;
+  }
 }
 
 .marca .icone {
@@ -225,9 +233,10 @@ p {
   max-width: none;
   min-height: 44px;
   margin-left: auto;
-  padding: 0 14px;
-  gap: 8px;
+  padding: 0 12px;
+  gap: 6px;
   font-size: 1rem;
+  white-space: nowrap;
   border-radius: 22px;
   background-color: var(--cartao);
 }
@@ -290,23 +299,47 @@ p {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  max-width: 140px;
+  max-width: 92px;
   text-align: center;
-  overflow-wrap: anywhere;
+}
+
+.avatares-familia li:not([hidden]) {
+  max-width: 140px;
 }
 
 .avatares-individual li:not([hidden]) {
   max-width: none;
-  font-size: 1.25rem;
-  font-weight: 700;
 }
 
 .avatares button {
-  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 2px 4px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 16px;
   background: none;
+  text-align: center;
+}
+
+.avatar-nome {
+  max-width: 100%;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+
+.avatares-familia .avatar-nome {
+  font-size: 1rem;
+}
+
+.avatares-individual .avatar-nome {
+  font-size: 1.25rem;
+  font-weight: 700;
 }
 
 .avatares .avatar {
@@ -587,6 +620,20 @@ progress::-moz-progress-bar {
   gap: 12px;
 }
 
+button.item-recente {
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 4px;
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 16px;
+}
+
+button.item-recente:hover {
+  border-color: var(--contorno);
+}
+
 .item-recente-texto,
 .item-recente-valor {
   display: flex;
@@ -687,6 +734,7 @@ progress::-moz-progress-bar {
   justify-content: center;
   gap: 10px;
   width: 100%;
+  text-decoration: none;
 }
 
 .botao:hover:not(:disabled),
@@ -724,6 +772,64 @@ progress::-moz-progress-bar {
   border: 1px solid var(--contorno);
   border-radius: 14px;
   background-color: var(--interno);
+}
+
+select,
+.campo select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 42px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 20px 20px;
+}
+
+.campo input:disabled,
+.campo select:disabled,
+.campo textarea:disabled {
+  color: var(--texto-suave);
+  border-color: var(--divisoria);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.entrada-data {
+  position: relative;
+}
+
+.campo input[type='date'] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  min-height: 50px;
+  text-align: left;
+}
+
+.campo input[type='date']::-webkit-date-and-time-value {
+  min-height: 1.45em;
+  text-align: left;
+}
+
+.campo input[type='date'].data-vazia:not(:focus) {
+  color: transparent;
+}
+
+.campo input[type='date'].data-vazia:not(:focus)::-webkit-datetime-edit {
+  opacity: 0;
+}
+
+.texto-data-vazia {
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--texto-suave);
+  pointer-events: none;
+}
+
+.entrada-data:focus-within .texto-data-vazia {
+  display: none;
 }
 
 .campo ::placeholder {
@@ -817,6 +923,97 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
+/* Diálogo de comprovante */
+
+.dialogo-comprovante {
+  width: min(calc(100vw - 24px), 760px);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--divisoria);
+  border-radius: 22px;
+  color: var(--texto);
+  background-color: var(--cartao);
+  overflow: hidden;
+}
+
+.dialogo-comprovante[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialogo-comprovante::backdrop {
+  background-color: rgb(0 0 0 / 0.78);
+}
+
+.comprovante-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--divisoria);
+  flex: none;
+}
+
+.comprovante-topo .titulo-secao {
+  margin: 0;
+}
+
+.comprovante-corpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  padding: 16px;
+  overflow: auto;
+}
+
+.comprovante-foto-botao {
+  display: block;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+}
+
+.comprovante-foto-carregando {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.comprovante-foto-real {
+  width: max-content;
+}
+
+.comprovante-img-ajustada {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 150px);
+  max-height: calc(100dvh - 150px);
+  width: auto;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 12px;
+}
+
+.comprovante-img-real {
+  display: block;
+  max-width: none;
+  max-height: none;
+  width: auto;
+  height: auto;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -898,9 +1095,19 @@ thead th {
   }
 
   .menu .item-lancar {
+    color: var(--limao);
+    background-color: var(--verde-fundo);
+    border: 1.5px solid var(--limao);
+    font-weight: 600;
+  }
+
+  .menu .item-lancar:hover {
+    background-color: var(--cartao);
+  }
+
+  .menu .item-lancar[aria-current] {
     color: var(--sobre-limao);
     background-color: var(--limao);
-    font-weight: 600;
   }
 
   .item-lancar .icone {
@@ -969,6 +1176,9 @@ thead th {
   .lista-e-detalhe > :last-child {
     position: sticky;
     top: 32px;
+    max-height: calc(100vh - 64px);
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
   }
 
   .area-soltar {

@@ -127,10 +127,11 @@ test('E: falha no update em Trocar comprovante e na edição não apaga arquivo 
   await expect.poll(() => s.arquivos.has(anexoAposTroca)).toBe(false)
 })
 
-test('F: gera link de 60 s no toque em Ver comprovante (mesmo após > 60 s no detalhe), abre aba na hora e fecha se falhar', async ({ page }) => {
+test('F: gera link de 60 s no toque em Ver comprovante (mesmo após > 60 s no detalhe), abre diálogo na hora e permite tentar de novo se falhar', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-23T15:00:00Z') })
   const s = await instalarSupabaseFalso(page)
   const anexoPath = '20000000-0000-4000-8000-000000000001/50000000-0000-4000-8000-000000000020.jpg'
+  const bytesFoto = criarPngFicticio(160, 160)
   s.despesas.push({
     id: '60000000-0000-4000-8000-000000000020',
     autor_id: '30000000-0000-4000-8000-000000000001',
@@ -181,7 +182,11 @@ test('F: gera link de 60 s no toque em Ver comprovante (mesmo após > 60 s no de
     if (agora > expira) {
       return route.fulfill({ status: 400, contentType: 'text/plain', body: 'Link expirado' })
     }
-    return route.fulfill({ status: 200, contentType: 'text/plain', body: 'Comprovante aberto ok' })
+    return route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' },
+      body: bytesFoto,
+    })
   })
 
   await fazerLoginNaTela(page)
@@ -193,7 +198,7 @@ test('F: gera link de 60 s no toque em Ver comprovante (mesmo após > 60 s no de
   await page.clock.runFor(65_000)
   expect(s.urlsAssinadas).toHaveLength(0)
 
-  // Ao tocar em Ver comprovante, a aba abre na hora do toque (antes de o sign responder) e depois navega para a URL válida
+  // Ao tocar em Ver comprovante, o diálogo abre na hora (antes de o sign responder) em carregando e depois exibe a foto
   let avisarSign!: () => void
   const signChegou = new Promise<void>(r => {
     avisarSign = r
@@ -206,25 +211,25 @@ test('F: gera link de 60 s no toque em Ver comprovante (mesmo após > 60 s no de
     })
   }
 
-  const promessaAba = page.waitForEvent('popup')
   await page.getByText('Ver comprovante').click()
-  const abaAberta = await promessaAba
+  const dialogo = page.locator('dialog[open]')
+  await expect(dialogo).toBeVisible()
+  await expect(dialogo.getByRole('status')).toBeVisible()
   await signChegou
-  expect(abaAberta.isClosed()).toBe(false)
   liberarSign()
   segurarSign = null
 
-  await expect(abaAberta.locator('body')).toContainText('Comprovante aberto ok')
+  await expect(dialogo.locator('img')).toBeVisible()
   expect(s.urlsAssinadas).toEqual([{ caminho: anexoPath, expiresIn: 60 }])
-  await abaAberta.close()
+  await dialogo.getByRole('button', { name: 'Fechar' }).click()
+  await expect(dialogo).toHaveCount(0)
 
-  // Se a geração do link falhar, fecha a aba aberta e mostra o erro no detalhe
+  // Se a geração do link falhar, mostra erro com Tentar de novo dentro do diálogo
   falharSign = true
-  const promessaAbaFalha = page.waitForEvent('popup')
   await page.getByText('Ver comprovante').click()
-  const abaFalha = await promessaAbaFalha
-  await expect.poll(() => abaFalha.isClosed()).toBe(true)
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(dialogo.getByRole('alert')).toBeVisible()
+  await expect(dialogo.getByRole('button', { name: 'Tentar de novo' })).toBeVisible()
+  await dialogo.getByRole('button', { name: 'Fechar' }).click()
 })
 
 test('G: cancelar após início de insert não apaga comprovante; 23505 com falha no update mostra erro; envio concluído em outra aba atualiza lista sem atrapalhar e reseta Lançar', async ({ page }) => {

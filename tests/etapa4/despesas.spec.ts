@@ -110,7 +110,13 @@ test.describe('Tela Despesas', () => {
 
   test('controla permissões de comprovante e botões por situação e por perfil (autor, terceiro e administrador)', async ({ page }) => {
     const sb = await instalarSupabaseFalso(page)
-    sb.despesas.push(...criarDespesasIniciais())
+    const iniciais = criarDespesasIniciais()
+    sb.despesas.push(...iniciais)
+    sb.arquivos.set(iniciais[0]!.anexo_path!, {
+      caminho: iniciais[0]!.anexo_path!,
+      contentType: 'image/png',
+      bytes: criarPngFicticio(200, 200),
+    })
 
     // 1. Terceiro (Duda): não vê link do comprovante nem botões de ação em nenhuma situação
     await fazerLoginNaTela(page, 'duda')
@@ -141,13 +147,15 @@ test.describe('Tela Despesas', () => {
     const botaoComprovante = page.getByRole('button', { name: 'Ver comprovante' })
     await expect(botaoComprovante).toBeVisible()
     expect(sb.urlsAssinadas).toHaveLength(0)
-    const promessaAba = page.waitForEvent('popup')
     await botaoComprovante.click()
-    const abaComprovante = await promessaAba
+    const dialogo = page.locator('dialog[open]')
+    await expect(dialogo).toBeVisible()
     await expect.poll(() => sb.urlsAssinadas.length).toBe(1)
     expect(sb.urlsAssinadas.at(-1)?.expiresIn).toBe(60)
-    await expect.poll(() => abaComprovante.url()).toMatch(/assinado-60s/)
-    await abaComprovante.close()
+    await expect(dialogo.locator('img')).toBeVisible()
+    await expect(dialogo.locator('img')).toHaveAttribute('src', /assinado-60s/)
+    await dialogo.getByRole('button', { name: 'Fechar' }).click()
+    await expect(dialogo).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Editar' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Trocar comprovante' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Excluir' })).toBeVisible()

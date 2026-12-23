@@ -58,7 +58,7 @@ async function problemas(page: Page) {
       const estilo = getComputedStyle(el)
       if (el.matches('button, input, select, textarea') && (r.height < 44 || r.width < 44)) lista.push('alvo pequeno: ' + nome)
       if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent?.trim())) continue
-      if (parseFloat(estilo.fontSize) < (el.closest('nav') ? 14 : 16)) lista.push('letra pequena: ' + nome)
+      if (parseFloat(estilo.fontSize) < (el.closest('nav') || el.matches('.avatar-nome') ? 14 : 16)) lista.push('letra pequena: ' + nome)
       if (el.scrollWidth > el.clientWidth + 1 && estilo.display !== 'inline') lista.push('texto cortado: ' + nome)
       const [a, b] = [luz(ler(estilo.color)), luz(fundo(el))].sort((x, y) => y - x) as [number, number]
       if ((a + 0.05) / (b + 0.05) < 4.5) lista.push('contraste baixo: ' + nome)

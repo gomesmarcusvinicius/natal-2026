@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
+  criarPngFicticio,
   fazerLoginNaTela,
   IDS,
   instalarSupabaseFalso,
@@ -97,7 +98,16 @@ test.describe('Tela Aprovar', () => {
     await expect(page.getByText(/nenhuma despesa pendente/i)).toBeVisible()
 
     // Carrega fila ao entrar novamente na aba
-    sb.despesas.push(...criarPendentesParaFila())
+    const pendentesIniciais = criarPendentesParaFila()
+    sb.despesas.push(...pendentesIniciais)
+    const anexoPrimeira = pendentesIniciais.find(d => d.anexo_path)?.anexo_path
+    if (anexoPrimeira) {
+      sb.arquivos.set(anexoPrimeira, {
+        caminho: anexoPrimeira,
+        contentType: 'image/png',
+        bytes: criarPngFicticio(200, 200),
+      })
+    }
     await nav.getByRole('button', { name: 'Início' }).click()
     await abaAprovar(page).click()
     await expect(abaAprovar(page)).toContainText('2')
@@ -127,14 +137,16 @@ test.describe('Tela Aprovar', () => {
     await expect(segundo).not.toContainText('Recusada não gera alerta de parecida')
     await expect(segundo.getByRole('button', { name: 'Ver comprovante' })).toHaveCount(0)
 
-    // Ver comprovante abre nova aba no toque com URL assinada de 60 s
+    // Ver comprovante abre diálogo no toque com URL assinada de 60 s
     expect(sb.urlsAssinadas).toHaveLength(0)
-    const promessaAba = page.waitForEvent('popup')
     await primeiro.getByRole('button', { name: 'Ver comprovante' }).click()
-    const abaComprovante = await promessaAba
+    const dialogo = page.locator('dialog[open]')
+    await expect(dialogo).toBeVisible()
     await expect.poll(() => sb.urlsAssinadas.length).toBe(1)
     expect(sb.urlsAssinadas[0]?.expiresIn).toBe(60)
-    await abaComprovante.close()
+    await expect(dialogo.locator('img')).toBeVisible()
+    await dialogo.getByRole('button', { name: 'Fechar' }).click()
+    await expect(dialogo).toHaveCount(0)
 
     // Aprovar o primeiro envia filtro exato com id, situacao=pendente e atualizada_em original
     await primeiro.getByRole('button', { name: 'Aprovar' }).click()

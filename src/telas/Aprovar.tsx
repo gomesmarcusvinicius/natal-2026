@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   aprovarDespesa,
   listarDespesas,
@@ -12,7 +12,7 @@ import {
 } from '../dados.ts'
 import { saoParecidas } from '../duplicidade.ts'
 import { formatarData, formatarReais } from '../formato.ts'
-import { abrirComprovanteEmNovaAba } from './Despesas.tsx'
+import { Comprovante } from './Comprovante.tsx'
 
 type Props = {
   eu: Pessoa
@@ -37,7 +37,7 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
   const [recusandoId, setRecusandoId] = useState<string | null>(null)
   const [motivosPorId, setMotivosPorId] = useState<Record<string, string>>({})
   const [decidindoId, setDecidindoId] = useState<string | null>(null)
-  const [abrindoAnexoId, setAbrindoAnexoId] = useState<string | null>(null)
+  const [caminhoComprovante, setCaminhoComprovante] = useState<string | null>(null)
   const [erroCard, setErroCard] = useState<{ id: string; mensagem: string } | null>(null)
   const [avisoTopo, setAvisoTopo] = useState<string | null>(null)
 
@@ -48,6 +48,12 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
   useEffect(() => {
     setPessoasLista(pessoas)
   }, [pessoas])
+
+  useLayoutEffect(() => {
+    if (avisoTopo) {
+      window.scrollTo(0, 0)
+    }
+  }, [avisoTopo])
 
   const carregarFila = useCallback(
     async (mostrarCarregando: boolean) => {
@@ -111,20 +117,10 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
 
   if (!eu.admin) return null
 
-  async function verComprovante(d: Despesa) {
-    if (!d.anexoPath || abrindoAnexoId || decidindoRef.current) return
-    setAbrindoAnexoId(d.id)
+  function verComprovante(d: Despesa) {
+    if (!d.anexoPath || decidindoRef.current) return
     setErroCard(null)
-    try {
-      await abrirComprovanteEmNovaAba(d.anexoPath)
-    } catch (falha) {
-      setErroCard({
-        id: d.id,
-        mensagem: falha instanceof Error ? falha.message : 'Não foi possível abrir o comprovante.',
-      })
-    } finally {
-      setAbrindoAnexoId(null)
-    }
+    setCaminhoComprovante(d.anexoPath)
   }
 
   async function decidirAprovacao(d: Despesa) {
@@ -173,7 +169,7 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
     setErroCard(null)
     setAvisoTopo(null)
     try {
-      const resultado = await recusarDespesa(d.id, d.atualizadaEm, motivo)
+      const resultado = await recusarDespesa(d.id, d.atualizadaEm, motivo, 'pendente')
       if (resultado.mudou) {
         setAvisoTopo(
           'Esta despesa mudou (foi alterada ou removida) enquanto você analisava. Confira a fila atualizada.',
@@ -321,10 +317,10 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
                   <button
                     type="button"
                     className="botao botao-secundario"
-                    onClick={() => void verComprovante(d)}
-                    disabled={travado || abrindoAnexoId === d.id}
+                    onClick={() => verComprovante(d)}
+                    disabled={travado}
                   >
-                    {abrindoAnexoId === d.id ? 'Abrindo comprovante...' : 'Ver comprovante'}
+                    Ver comprovante
                   </button>
                 )}
 
@@ -397,6 +393,13 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
             )
           })}
         </div>
+      )}
+
+      {caminhoComprovante && (
+        <Comprovante
+          caminho={caminhoComprovante}
+          aoFechar={() => setCaminhoComprovante(null)}
+        />
       )}
     </section>
   )

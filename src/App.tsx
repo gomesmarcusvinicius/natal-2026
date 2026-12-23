@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
 import {
   aoMudarSessao,
   contarPendentes,
@@ -27,9 +27,27 @@ export function App() {
   const [carregandoPerfil, setCarregandoPerfil] = useState(false)
   const [erroPerfil, setErroPerfil] = useState<string | null>(null)
   const [aba, setAba] = useState<Aba>('inicio')
+  const [despesaInicialId, setDespesaInicialId] = useState<string | null>(null)
   const [sinalAtualizacao, setSinalAtualizacao] = useState(0)
   const [qtdPendentes, setQtdPendentes] = useState(0)
   const acoesLancarRef = useRef<AcoesLancar>(null)
+
+  useEffect(() => {
+    function bloquearArrasteForaDeLancar(e: globalThis.DragEvent) {
+      const alvo = e.target instanceof Element ? e.target : null
+      if (alvo?.closest('.area-soltar') && !alvo.closest('[hidden]')) return
+      e.preventDefault()
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'none'
+      }
+    }
+    window.addEventListener('dragover', bloquearArrasteForaDeLancar)
+    window.addEventListener('drop', bloquearArrasteForaDeLancar)
+    return () => {
+      window.removeEventListener('dragover', bloquearArrasteForaDeLancar)
+      window.removeEventListener('drop', bloquearArrasteForaDeLancar)
+    }
+  }, [])
 
   useEffect(() => {
     let ativo = true
@@ -40,7 +58,8 @@ export function App() {
     })
     const cancelar = aoMudarSessao(nova => {
       if (!ativo) return
-      setSessao(nova)
+      // Renovar o acesso da mesma pessoa não pode recarregar nem rolar a tela.
+      setSessao(atual => (atual?.authId === nova?.authId ? atual : nova))
       if (!nova) {
         setPessoas([])
         setErroPerfil(null)
@@ -115,7 +134,16 @@ export function App() {
   }, [sessao, atualizarEmSegundoPlano])
 
   function irParaAba(proxima: Aba) {
+    setDespesaInicialId(null)
     setAba(proxima)
+    if (sessao) {
+      void atualizarEmSegundoPlano(sessao.authId)
+    }
+  }
+
+  function abrirDespesaDoInicio(id: string) {
+    setDespesaInicialId(id)
+    setAba('despesas')
     if (sessao) {
       void atualizarEmSegundoPlano(sessao.authId)
     }
@@ -128,6 +156,15 @@ export function App() {
     setQtdPendentes(0)
     setAba('inicio')
   }
+
+  const eu = pessoas.find(p => p.authId === sessao?.authId) ?? null
+  const abaEfetiva: Aba = aba === 'aprovar' && !eu?.admin ? 'inicio' : aba
+
+  useLayoutEffect(() => {
+    if (!verificandoSessao && sessao) {
+      window.scrollTo(0, 0)
+    }
+  }, [abaEfetiva, verificandoSessao, sessao])
 
   if (verificandoSessao) {
     return (
@@ -143,9 +180,6 @@ export function App() {
     return <Entrar aoEntrar={nova => setSessao(nova)} />
   }
 
-  const eu = pessoas.find(p => p.authId === sessao.authId) ?? null
-  const abaEfetiva: Aba = aba === 'aprovar' && !eu?.admin ? 'inicio' : aba
-
   const mostrarMenu = !carregandoPerfil && !erroPerfil && eu !== null
 
   function itemMenu(destino: Aba, rotulo: string, icone: ComponentProps<typeof Icone>['nome'], classe = '') {
@@ -158,12 +192,15 @@ export function App() {
       >
         <Icone nome={icone} />
         <span>{rotulo}</span>
-        {destino === 'aprovar' && (
-          <span className="contador-menu">
-            {qtdPendentes}
-            <span className="sr-only"> pendentes</span>
-          </span>
-        )}
+        {destino === 'aprovar' &&
+          (qtdPendentes > 0 ? (
+            <span className="contador-menu">
+              {qtdPendentes}
+              <span className="sr-only"> pendentes</span>
+            </span>
+          ) : (
+            <span className="sr-only"> 0 pendentes</span>
+          ))}
       </button>
     )
   }
@@ -250,6 +287,7 @@ export function App() {
                 sinalAtualizacao={sinalAtualizacao}
                 aoAbrirAcao={abrirAcaoRapida}
                 aoVerDespesas={() => irParaAba('despesas')}
+                aoAbrirDespesa={abrirDespesaDoInicio}
                 aoSincronizarPendentes={setQtdPendentes}
               />
             )}
@@ -283,6 +321,8 @@ export function App() {
                 eu={eu}
                 pessoas={pessoas}
                 versaoLista={sinalAtualizacao}
+                despesaInicialId={despesaInicialId}
+                aoConsumirDespesaInicial={() => setDespesaInicialId(null)}
                 aoSincronizarPendentes={setQtdPendentes}
               />
             )}

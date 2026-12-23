@@ -6,7 +6,7 @@ import { Icone } from '../Icone.tsx'
 import { preverTotal, resumirGastos, resumirPessoa } from '../painel.ts'
 import { calcularRateio } from '../rateio.ts'
 import { dataHojeIso } from './Lancar.tsx'
-import { Avatar } from './Perfil.tsx'
+import { Avatar, primeiroNome } from './Perfil.tsx'
 
 type Props = {
   eu: Pessoa
@@ -66,6 +66,7 @@ function Barras({ itens }: { itens: { rotulo: string; centavos: number; nota?: s
 export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) {
   const { dados, erro, recarregar } = useDadosCasa(sinalAtualizacao, aoSincronizarPendentes)
   const [visao, setVisao] = useState<(typeof VISOES)[number]['valor']>('casa')
+  const [visaoOrigem, setVisaoOrigem] = useState<'casa' | 'familia'>('casa')
   const [familiaId, setFamiliaId] = useState(eu.familiaId)
   const [pessoaId, setPessoaId] = useState(eu.id)
 
@@ -119,9 +120,23 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
     setFamiliaId(p.familiaId)
   }
 
+  function mudarVisao(nova: (typeof VISOES)[number]['valor']) {
+    if (nova === 'casa' || nova === 'familia') {
+      setVisaoOrigem(nova)
+    } else if (visao !== 'individual') {
+      setVisaoOrigem(visao)
+    }
+    setVisao(nova)
+  }
+
   function tocarAvatar(p: Pessoa) {
     escolherPessoa(p)
-    setVisao(visao === 'individual' ? 'familia' : 'individual')
+    if (visao === 'individual') {
+      setVisao(visaoOrigem)
+    } else {
+      setVisaoOrigem(visao)
+      setVisao('individual')
+    }
   }
 
   return (
@@ -136,7 +151,7 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
             key={v.valor}
             type="button"
             aria-pressed={visao === v.valor}
-            onClick={() => setVisao(v.valor)}
+            onClick={() => mudarVisao(v.valor)}
           >
             {v.rotulo}
           </button>
@@ -197,13 +212,20 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
           >
             <button
               type="button"
-              title={p.nome}
-              aria-label={visao === 'individual' ? `Voltar para a família de ${p.nome}` : `Ver perfil de ${p.nome}`}
+              aria-label={
+                visao === 'individual'
+                  ? visaoOrigem === 'casa'
+                    ? `Voltar para a casa (${p.nome})`
+                    : `Voltar para a família de ${p.nome}`
+                  : `Ver perfil de ${p.nome}`
+              }
               onClick={() => tocarAvatar(p)}
             >
               <Avatar nome={p.nome} />
+              <span className="avatar-nome" aria-hidden="true">
+                {visao === 'casa' ? primeiroNome(p.nome) : p.nome}
+              </span>
             </button>
-            {visao !== 'casa' && <span>{p.nome}</span>}
           </li>
         ))}
       </ul>
