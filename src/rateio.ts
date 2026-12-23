@@ -1,9 +1,15 @@
 ﻿export type Familia = { id: string; nome: string }
-export type Pessoa = { id: string; familiaId: string; pagante: boolean }
-export type Pagamento = { pessoaId: string; valorCentavos: number }
+export type Pessoa = {
+  id: string
+  familiaId: string
+  pagante: boolean
+  participaDasProprias: boolean
+}
+type Cota = { pessoaId: string; valorCentavos: number }
+export type Pagamento = { autorId: string; pessoaId: string; valorCentavos: number }
 export type Rateio = {
   totalCentavos: number
-  cotas: Pagamento[]
+  cotas: Cota[]
   familias: {
     familiaId: string
     pagantes: number
@@ -25,36 +31,55 @@ export function calcularRateio(
     familiaId: id, pagantes: 0, custoCentavos: 0, pagoCentavos: 0, saldoCentavos: 0,
   }))
   const porFamilia = new Map(resumo.map(f => [f.familiaId, f]))
-  const porPessoa = new Map(pessoas.map(p => {
+  const ordenadas = [...pessoas].sort(porId).map(p => {
     const familia = porFamilia.get(p.familiaId)
     if (!familia) throw new RangeError('Família inexistente')
-    return [p.id, familia] as const
-  }))
+    if (p.pagante && p.participaDasProprias) throw new RangeError('Participação incompatível')
+    if (p.pagante) familia.pagantes++
+    return { ...p, familia, propriasCentavos: 0, cotaCentavos: 0 }
+  })
+  const porPessoa = new Map(ordenadas.map(p => [p.id, p]))
 
   let totalCentavos = 0
-  for (const { pessoaId, valorCentavos } of pagamentos) {
-    const familia = porPessoa.get(pessoaId)
-    if (!familia) throw new RangeError('Pessoa inexistente')
+  let geralCentavos = 0
+  for (const { pessoaId, autorId, valorCentavos } of pagamentos) {
+    const pagador = porPessoa.get(pessoaId)
+    if (!pagador) throw new RangeError('Pessoa inexistente')
+    const autor = porPessoa.get(autorId)
+    if (!autor) throw new RangeError('Autor inexistente')
     if (!Number.isSafeInteger(valorCentavos) || valorCentavos <= 0) {
       throw new RangeError('Valor inválido')
     }
     totalCentavos += valorCentavos
     if (!Number.isSafeInteger(totalCentavos)) throw new RangeError('Total excede o limite seguro')
-    familia.pagoCentavos += valorCentavos
+    pagador.familia.pagoCentavos += valorCentavos
+    if (autor.participaDasProprias) autor.propriasCentavos += valorCentavos
+    else geralCentavos += valorCentavos
   }
 
-  const pagantes = pessoas.filter(p => p.pagante).sort(porId)
+  const pagantes = ordenadas.filter(p => p.pagante)
   if (!pagantes.length) return null
 
-  const baseCentavos = Math.floor(totalCentavos / pagantes.length)
-  const sobraCentavos = totalCentavos % pagantes.length
-  const cotas = pagantes.map(({ id }, i) => {
-    const familia = porPessoa.get(id)!
-    const valorCentavos = baseCentavos + (i < sobraCentavos ? 1 : 0)
-    familia.pagantes++
-    familia.custoCentavos += valorCentavos
-    return { pessoaId: id, valorCentavos }
-  })
+  function dividirBloco(valorCentavos: number, participantes: typeof ordenadas) {
+    const baseCentavos = Math.floor(valorCentavos / participantes.length)
+    const sobraCentavos = valorCentavos % participantes.length
+    participantes.forEach((p, i) => {
+      p.cotaCentavos += baseCentavos + (i < sobraCentavos ? 1 : 0)
+    })
+  }
+
+  dividirBloco(geralCentavos, pagantes)
+  const cotas: Cota[] = []
+  for (const autor of ordenadas) {
+    if (autor.propriasCentavos > 0) {
+      dividirBloco(autor.propriasCentavos, ordenadas.filter(p => p.pagante || p === autor))
+    }
+  }
+  for (const p of ordenadas) {
+    if (!p.pagante && !p.propriasCentavos) continue
+    p.familia.custoCentavos += p.cotaCentavos
+    cotas.push({ pessoaId: p.id, valorCentavos: p.cotaCentavos })
+  }
 
   const saldos = resumo.map(f => {
     f.saldoCentavos = f.pagoCentavos - f.custoCentavos

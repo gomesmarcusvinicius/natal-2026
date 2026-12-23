@@ -9,6 +9,8 @@ create table public.pessoas (
   nome text not null check (nome ~ '[^[:space:]]'),
   familia_id uuid not null references public.familias(id),
   pagante boolean not null,
+  participa_das_proprias boolean not null default false,
+  check (not (pagante and participa_das_proprias)),
   admin boolean not null default false
 );
 create unique index um_administrador on public.pessoas(admin) where admin;
@@ -47,7 +49,8 @@ alter table public.despesas enable row level security;
 revoke all on public.familias, public.pessoas, public.configuracao, public.despesas
   from public, anon, authenticated, service_role;
 grant select, insert(nome), update(nome), delete on public.familias to authenticated;
-grant select, insert(nome,familia_id,pagante), update(nome,familia_id,pagante), delete
+grant select, insert(nome,familia_id,pagante,participa_das_proprias),
+  update(nome,familia_id,pagante,participa_das_proprias), delete
   on public.pessoas to authenticated;
 grant select, update(aluguel_total_centavos) on public.configuracao to authenticated;
 grant select, insert, update, delete on public.despesas to authenticated;

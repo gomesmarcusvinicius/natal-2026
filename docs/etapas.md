@@ -22,3 +22,9 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - **Achado só nessa execução e corrigido:** o Deno recusa pacotes com menos de 24 h, então o SDK do Claude foi fixado em 1.23.0; o mapeamento de pacotes estava errado.
 - **Devolvido ao Codex e corrigido:** valores como `R$ 45,90` e `50` voltavam vazios; descrição longa era descartada.
 - **Fragilidades conhecidas:** a qualidade da leitura só será conhecida com comprovantes reais. Leitura que falha também conta no limite de 30 por dia.
+
+## Tarefa 4b: participação só nas próprias despesas (muda as etapas 1 e 2)
+- **Resultado:** etapa 1 com 20 de 20, etapa 2 com 66 de 66, etapas 1 a 3 juntas com 120 de 120.
+- **Verificação extra do líder:** 20 mil casos aleatórios comparados com uma conta independente, 7.750 deles com a exceção.
+- **Teste intermitente corrigido:** a data forjada às vezes era idêntica à verdadeira. Agora é sempre diferente; repetido 9 vezes sem falha, e falha quando a regra é removida.
+- **Fragilidade conhecida:** a exceção segue quem lançou. Se outra pessoa lançar por ela, ela não entra na divisão.

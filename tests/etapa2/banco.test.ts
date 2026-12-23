@@ -59,7 +59,7 @@ it('forçar situação na inclusão não aprova', async () => {
 it('forçar decidida_em na inclusão não decide', async () => {
   expect(await inserir(',decidida_em',', now()')).toMatchObject([{decidida_em:null}])
 })
-for (const campo of [`autor_id='${id(12)}'`,aprovar,'decidida_em=now()','criada_em=now()']) {
+for (const campo of [`autor_id='${id(12)}'`,aprovar,'decidida_em=now()',"criada_em=criada_em-interval '1 hour'"]) {
   it(`autor não forja ${campo}`, async () => {
     await inserir()
     await expect(editar(campo)).rejects.toThrow()
@@ -213,4 +213,20 @@ it('após aprovação só administrador apaga o anexo', async () => {
   expect(await remover()).toEqual([])
   await entrar(2)
   expect(await remover()).toHaveLength(1)
+})
+
+it('somente o administrador pode ativar a participação nas próprias despesas', async () => {
+  const alterar = `update pessoas set participa_das_proprias=true where id='${id(13)}' returning participa_das_proprias`
+  await entrar(3)
+  expect(await sql(alterar)).toEqual([])
+  expect(await sql(`select participa_das_proprias from pessoas where id='${id(13)}'`))
+    .toEqual([{ participa_das_proprias: false }])
+  await entrar(2)
+  expect(await sql(alterar)).toEqual([{ participa_das_proprias: true }])
+})
+
+it('o banco recusa pagante que também participa só das próprias', async () => {
+  await entrar(2)
+  await expect(sql(`update pessoas set participa_das_proprias=true where id='${id(11)}'`))
+    .rejects.toMatchObject({ code: '23514' })
 })

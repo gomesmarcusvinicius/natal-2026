@@ -110,3 +110,14 @@ for (const caso of ['Lua;CeuAzul;Sim;Não','Lua;Rio;Talvez;Sim','Lua;Rio;Sim;N',
     expect(arquivos.codigos).toBe('')
   })
 }
+
+it('importa Sim, Não e Próprias e limpa a marca ao mudar para Sim', async () => {
+  arquivos.csv = arquivos.csv.replace('Sol;Não', 'Sol;Próprias')
+  await rodar()
+  expect(pessoas.get('Céu Azul')).toMatchObject({ pagante: true, participa_das_proprias: false })
+  expect(pessoas.get('Flor')).toMatchObject({ pagante: false, participa_das_proprias: false })
+  expect(pessoas.get('Sol')).toMatchObject({ pagante: false, participa_das_proprias: true })
+  arquivos.csv = arquivos.csv.replace('Sol;Próprias', 'Sol;Sim')
+  await rodar()
+  expect(pessoas.get('Sol')).toMatchObject({ pagante: true, participa_das_proprias: false })
+})

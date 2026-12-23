@@ -17,11 +17,12 @@ function lerLista(csv: string, administrador: string) {
     const usuario = normalizarUsuario(nome ?? '')
     if (!familia || !nome || extra !== undefined || !/^[a-z0-9_-]+([.][a-z0-9_-]+)*$/.test(usuario)
         || usuario.length > 64 || usuarios.has(usuario)
-        || (paga !== 'Sim' && paga !== 'Não') || (lanca !== 'Sim' && lanca !== 'Não')) {
+        || (paga !== 'Sim' && paga !== 'Não' && paga !== 'Próprias') || (lanca !== 'Sim' && lanca !== 'Não')) {
       throw new Error(`Dados inválidos ou usuário repetido na linha ${i+2}`)
     }
     usuarios.add(usuario)
-    return { familia, nome, usuario, pagante: paga === 'Sim', conta: lanca === 'Sim',
+    return { familia, nome, usuario, pagante: paga === 'Sim',
+      participa_das_proprias: paga === 'Próprias', conta: lanca === 'Sim',
       admin: usuario === normalizarUsuario(administrador) }
   })
   if (!lista.some(p => p.admin && p.conta)) throw new Error('Administrador precisa de conta na lista')
@@ -94,7 +95,7 @@ async function importar(cliente: SupabaseClient, lista: ReturnType<typeof lerLis
     validados.push({ ...item, email, existente })
   }
 
-  for (const {familia,nome,usuario,pagante,conta,admin,email,existente} of validados) {
+  for (const {familia,nome,usuario,pagante,participa_das_proprias,conta,admin,email,existente} of validados) {
     const grupo = await cliente.from('familias').upsert({nome:familia},{onConflict:'nome'}).select('id').single()
     if (grupo.error) throw new Error(`Falha ao gravar família de ${usuario}: ${grupo.error.message}`)
     let auth_id = existente?.auth_id ?? null
@@ -115,7 +116,8 @@ async function importar(cliente: SupabaseClient, lista: ReturnType<typeof lerLis
       }
     }
     const pessoa = await cliente.from('pessoas').upsert({
-      ...(existente && {id:existente.id}), nome, familia_id:grupo.data.id, pagante, admin, auth_id
+      ...(existente && {id:existente.id}), nome, familia_id:grupo.data.id,
+      pagante, participa_das_proprias, admin, auth_id
     })
     if (pessoa.error) throw new Error(`Falha ao vincular ${usuario}: ${pessoa.error.message}`)
   }
