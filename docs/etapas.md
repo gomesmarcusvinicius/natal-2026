@@ -5,8 +5,8 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 | Etapa | Entrega | Quem fez | Testes da etapa | Todos os testes | Situação | Versão |
 |---|---|---|---|---|---|---|
 | 1 | Cálculo do rateio | Codex | 14 de 14 | 14 de 14 | sólida, 23/12/2026 | `etapa-1` |
-| 2 | Banco, acesso por pessoa e aprovação | Codex | 63 de 63 | 77 de 77 | aprovada em Postgres local, falta o Supabase real | sem versão até lá |
-| 3 | Leitura de comprovantes e aviso de duplicidade | Codex | 34 de 34 | 111 de 111 | aprovada com IA simulada, falta IA e Supabase reais | sem versão até lá |
+| 2 | Banco, acesso por pessoa e aprovação | Codex | 63 de 63 | 77 de 77 | aprovada em Postgres local, Supabase real conferido no essencial | sem versão até lá |
+| 3 | Leitura de comprovantes e aviso de duplicidade | Codex | 34 de 34 | 111 de 111 | aprovada também com IA e Supabase reais | sem versão até lá |
 
 ## Etapa 1: cálculo do rateio
 - **Verificação extra do líder:** 20.000 casos aleatórios, metade com 10 famílias, 23 pessoas e 16 pagantes. Em todos, as cotas somam o total, diferem em no máximo 1 centavo, os saldos somam zero e o acerto zera todas as famílias. Script avulso, fora do projeto.
@@ -28,3 +28,10 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - **Verificação extra do líder:** 20 mil casos aleatórios comparados com uma conta independente, 7.750 deles com a exceção.
 - **Teste intermitente corrigido:** a data forjada às vezes era idêntica à verdadeira. Agora é sempre diferente; repetido 9 vezes sem falha, e falha quando a regra é removida.
 - **Fragilidade conhecida:** a exceção segue quem lançou. Se outra pessoa lançar por ela, ela não entra na divisão.
+
+## Teste com o Supabase e a IA reais (23/12/2026)
+- **Conferido:** login, visitante sem acesso, autor não consegue se aprovar, comprovante privado, leitura completa.
+- **Leitura:** 4 comprovantes reais, 2 vezes cada. Tipo, valor e data certos nas 8, entre 3 e 4 segundos. Pix sem categoria, como previsto; nota sem nome da loja visível ficou sem descrição.
+- **Limite encontrado:** nota com itens circulados à mão é lida pelo total, e não pela soma dos circulados.
+- **Aberto:** o cadastro público de contas ainda está ligado no Supabase. Conta sem vínculo não vê nada, mas o ideal é desligar.
+- Dados do teste apagados.
