@@ -77,6 +77,8 @@ Exemplo da exceção: 16 pagantes, R$ 1.600,00 em despesas gerais e R$ 170,00 la
 
 ### Aluguel
 - O administrador informa e corrige o valor total na tela Início. Enquanto não informar, o painel mostra só o que foi pago. As parcelas são despesas da categoria Aluguel, cada uma com quem pagou.
+- **Informado pelo dono:** cada pessoa manda a sua parte por Pix a um responsável, que paga o proprietário. Cada Pix entra como despesa de Aluguel, com "quem pagou" = quem enviou o Pix. O responsável lança a própria parte e o que tiver completado do bolso, e **não** lança o valor cheio enviado ao proprietário, para não contar duas vezes. A soma dos lançamentos de uma parcela deve ser igual ao que o proprietário recebeu.
+- Pix enviado a mais ou por engano não é lançado se for devolvido. Se ficar como crédito, é lançado, e a parcela seguinte daquela pessoa é menor.
 - O painel mostra total, pago (aprovado) e quanto falta. Só o que foi pago entra no rateio.
 
 ### Privacidade
