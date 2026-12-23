@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fazerLoginNaTela, IDS, instalarSupabaseFalso } from '../etapa4/supabase-falso.ts'
+import { fazerLoginNaTela, IDS, instalarSupabaseFalso, sairNaTela } from '../etapa4/supabase-falso.ts'
 
 async function verificarMedidas320(page: Page) {
   return page.evaluate(() => {
@@ -11,8 +11,8 @@ async function verificarMedidas320(page: Page) {
       if (estilo.display === 'none' || estilo.visibility === 'hidden') return false
       return [...html.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
     })
-    const textosAbas = elementosTexto.filter(el => Boolean(el.closest('.barra-inferior')))
-    const textosForaAbas = elementosTexto.filter(el => !el.closest('.barra-inferior'))
+    const textosAbas = elementosTexto.filter(el => Boolean(el.closest('nav')))
+    const textosForaAbas = elementosTexto.filter(el => !el.closest('nav'))
     const menorFonteAbas = textosAbas.length
       ? Math.min(...textosAbas.map(el => Number.parseFloat(getComputedStyle(el).fontSize)))
       : 16
@@ -96,19 +96,18 @@ test.describe('Tela Início e navegação por abas', () => {
     await expect(page.getByRole('heading', { name: /Aprovar/i })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /total do aluguel/i })).toHaveCount(0)
 
-    // Botão grande Lançar despesa leva para Lançar, que permanece montada ao trocar de abas
-    await page.getByRole('button', { name: 'Lançar despesa' }).click()
-    await page.getByRole('button', { name: 'Digitar sem comprovante' }).click()
+    // Ação rápida Digitar abre Lançar já no formulário, que permanece montada ao trocar de abas
+    await page.getByRole('button', { name: 'Digitar' }).click()
     await page.getByLabel('Descrição').fill('Panetone artesanal')
 
     await nav.getByRole('button', { name: 'Início' }).click()
-    await expect(page.getByRole('button', { name: 'Lançar despesa' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Digitar' })).toBeVisible()
     await nav.getByRole('button', { name: 'Rateio' }).click()
     await expect(page.getByRole('heading', { name: 'Rateio' })).toBeVisible()
     await nav.getByRole('button', { name: 'Lançar' }).click()
     await expect(page.getByLabel('Descrição')).toHaveValue('Panetone artesanal')
 
-    await page.getByRole('button', { name: 'Sair' }).click()
+    await sairNaTela(page)
 
     // 2. Administrador (Caio) em 320 px: 5 abas com contador de pendentes (2), >= 14 px nas abas, >= 16 px fora, alvo >= 44 px e sem rolagem lateral
     await fazerLoginNaTela(page, 'caio')
@@ -237,7 +236,7 @@ test.describe('Tela Início e navegação por abas', () => {
     expect(sb.configuracao[0]!.aluguel_total_centavos).toBe(450_000)
 
     // Entra como Bia (Família Mar) -> vê R$ 1.000,00 a receber
-    await page.getByRole('button', { name: 'Sair' }).click()
+    await sairNaTela(page)
     await fazerLoginNaTela(page, 'bia')
     await expect(page.getByTestId('painel-minha-familia')).toContainText('Família Mar')
     await expect(page.getByTestId('painel-minha-familia')).toContainText('R$ 1.000,00 a receber')

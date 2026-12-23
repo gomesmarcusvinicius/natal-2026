@@ -19,6 +19,7 @@ import {
 } from '../dados.ts'
 import { saoParecidas } from '../duplicidade.ts'
 import { formatarData, formatarReais, lerReais } from '../formato.ts'
+import { useTelaLarga } from '../telaLarga.ts'
 import { avisoParaData, ordenarPessoasParaPagador, prepararArquivoComprovante } from './Lancar.tsx'
 
 type Filtro = 'todas' | Situacao
@@ -79,6 +80,7 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
   const [arquivoEdicaoNovo, setArquivoEdicaoNovo] = useState<File | null>(null)
   const [parecidas, setParecidas] = useState<Despesa[]>([])
 
+  const larga = useTelaLarga()
   const refTrocaDireta = useRef<HTMLInputElement>(null)
   const refTrocaEdicao = useRef<HTMLInputElement>(null)
   const salvandoEdicaoRef = useRef(false)
@@ -392,7 +394,7 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
     )
   }
 
-  if (selecionada && editando) {
+  function mostrarEdicao(selecionada: Despesa) {
     const ehReenvio = selecionada.autorId === eu.id && selecionada.situacao === 'recusada'
     const teraComprovante = Boolean(arquivoEdicaoNovo || selecionada.anexoPath)
     const avisoData = avisoParaData(data)
@@ -597,7 +599,7 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
     )
   }
 
-  if (selecionada) {
+  function mostrarDetalhe(selecionada: Despesa) {
     const ehAutor = selecionada.autorId === eu.id
     const podeModificar = eu.admin || (ehAutor && selecionada.situacao !== 'aprovada')
     const rotuloBotaoEditar =
@@ -606,14 +608,16 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
     return (
       <section className="cartao" aria-labelledby="titulo-detalhe-despesa">
         <div className="pilha">
-          <button
-            type="button"
-            className="botao botao-secundario"
-            onClick={voltarParaLista}
-            disabled={ocupadoAcao}
-          >
-            Voltar para lista
-          </button>
+          {!larga && (
+            <button
+              type="button"
+              className="botao botao-secundario"
+              onClick={voltarParaLista}
+              disabled={ocupadoAcao}
+            >
+              Voltar para lista
+            </button>
+          )}
 
           <div className="item-linha-topo">
             <h2 id="titulo-detalhe-despesa" className="titulo-secao" style={{ margin: 0 }}>
@@ -769,9 +773,16 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
     { valor: 'recusada', rotulo: 'Recusadas' },
   ]
 
-  return (
+  const painel =
+    selecionada && (editando ? mostrarEdicao(selecionada) : mostrarDetalhe(selecionada))
+  if (painel && !larga) return painel
+
+  // No computador a lista fica visível durante a edição: travada, para um clique não apagar o que foi digitado.
+  const listaTravada = editando || ocupadoAcao
+
+  const lista = (
     <section aria-labelledby="titulo-lista-despesas">
-      <h2 id="titulo-lista-despesas" className="titulo-secao">
+      <h2 id="titulo-lista-despesas" className="titulo-tela">
         Despesas
       </h2>
 
@@ -801,6 +812,8 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
               type="button"
               data-testid="item-despesa"
               className="item-despesa"
+              aria-current={d.id === selecionadaId ? 'true' : undefined}
+              disabled={Boolean(selecionada) && listaTravada}
               onClick={() => abrirDetalhe(d)}
             >
               <div className="item-linha-topo">
@@ -822,5 +835,17 @@ export function Despesas({ authId, eu, pessoas, versaoLista = 0, aoSincronizarPe
         </div>
       )}
     </section>
+  )
+
+  if (!larga) return lista
+  return (
+    <div className="lista-e-detalhe">
+      {lista}
+      {painel || (
+        <div className="caixa-estado">
+          <p>Escolha uma despesa para ver os detalhes.</p>
+        </div>
+      )}
+    </div>
   )
 }

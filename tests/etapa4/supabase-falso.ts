@@ -686,3 +686,8 @@ export async function fazerLoginNaTela(page: Page, perfil: keyof typeof CONTAS_F
   await page.getByLabel('Código').fill(conta.codigo)
   await page.getByRole('button', { name: 'Entrar' }).click()
 }
+
+export async function sairNaTela(page: Page) {
+  await page.getByRole('button', { name: 'Abrir perfil' }).click()
+  await page.getByRole('button', { name: 'Sair' }).click()
+}

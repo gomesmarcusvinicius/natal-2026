@@ -9,6 +9,7 @@ import {
 } from '../dados.ts'
 import { formatarReais } from '../formato.ts'
 import { calcularRateio } from '../rateio.ts'
+import { useTelaLarga } from '../telaLarga.ts'
 
 type Props = {
   sinalAtualizacao: number
@@ -27,11 +28,16 @@ function textoSaldoFamilia(saldoCentavos: number): string {
   return 'Quite'
 }
 
+function classeSaldo(saldoCentavos: number): string {
+  return saldoCentavos < 0 ? 'texto-recusada' : saldoCentavos > 0 ? 'texto-aprovada' : ''
+}
+
 export function Rateio({ sinalAtualizacao, aoSincronizarPendentes }: Props) {
   const [dados, setDados] = useState<DadosRateio | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
+  const larga = useTelaLarga()
   const pedidoRef = useRef(0)
   const sinalAnteriorRef = useRef(sinalAtualizacao)
 
@@ -133,7 +139,7 @@ export function Rateio({ sinalAtualizacao, aoSincronizarPendentes }: Props) {
 
   return (
     <section className="pilha" aria-labelledby="titulo-rateio">
-      <h2 id="titulo-rateio" className="titulo-secao" style={{ marginBottom: 0 }}>
+      <h2 id="titulo-rateio" className="titulo-tela">
         Rateio
       </h2>
 
@@ -159,7 +165,7 @@ export function Rateio({ sinalAtualizacao, aoSincronizarPendentes }: Props) {
           <div className="cartao">
             <div className="linha-detalhe" style={{ borderBottom: 0, paddingBottom: 0 }}>
               <span className="rotulo-detalhe">Total aprovado no rateio</span>
-              <span className="valor-detalhe">{formatarReais(rateio.totalCentavos)}</span>
+              <span className="valor-grande">{formatarReais(rateio.totalCentavos)}</span>
             </div>
           </div>
 
@@ -185,10 +191,38 @@ export function Rateio({ sinalAtualizacao, aoSincronizarPendentes }: Props) {
           </div>
 
           <div className="pilha" data-testid="secao-familias">
-            <h3 className="titulo-secao" style={{ marginBottom: 0 }}>
+            <h3 id="titulo-familias" className="titulo-secao" style={{ marginBottom: 0 }}>
               Por família
             </h3>
-            {rateio.familias.map(fam => (
+            {larga ? (
+              <div className="cartao">
+                <table aria-labelledby="titulo-familias">
+                  <thead>
+                    <tr>
+                      <th scope="col">Família</th>
+                      <th scope="col">Pagantes</th>
+                      <th scope="col">Custo</th>
+                      <th scope="col">Pago</th>
+                      <th scope="col">Saldo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rateio.familias.map(fam => (
+                      <tr key={fam.familiaId}>
+                        <th scope="row">{mapaFamilias.get(fam.familiaId) ?? fam.familiaId}</th>
+                        <td>{fam.pagantes}</td>
+                        <td>{formatarReais(fam.custoCentavos)}</td>
+                        <td>{formatarReais(fam.pagoCentavos)}</td>
+                        <td className={classeSaldo(fam.saldoCentavos)}>
+                          {textoSaldoFamilia(fam.saldoCentavos)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              rateio.familias.map(fam => (
               <div key={fam.familiaId} className="cartao" data-testid="familia-rateio">
                 <h4 className="titulo-secao" style={{ marginBottom: 10 }}>
                   {mapaFamilias.get(fam.familiaId) ?? fam.familiaId}
@@ -208,11 +242,14 @@ export function Rateio({ sinalAtualizacao, aoSincronizarPendentes }: Props) {
                   </div>
                   <div className="linha-detalhe">
                     <span className="rotulo-detalhe">Saldo</span>
-                    <span className="valor-detalhe">{textoSaldoFamilia(fam.saldoCentavos)}</span>
+                    <span className={`valor-detalhe ${classeSaldo(fam.saldoCentavos)}`}>
+                      {textoSaldoFamilia(fam.saldoCentavos)}
+                    </span>
                   </div>
                 </div>
               </div>
-            ))}
+            ))
+            )}
           </div>
 
           <div className="cartao pilha" data-testid="secao-cotas">

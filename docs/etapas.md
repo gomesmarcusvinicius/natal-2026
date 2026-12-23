@@ -61,3 +61,9 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - Lançar mostra quem enviou o Pix, sem escolher a pessoa, e avisa quando o valor é só dos itens marcados.
 - Aluguel de mesmo valor pago por pessoas diferentes não gera aviso de duplicidade. Mudar categoria ou pagador desfaz o aviso antigo.
 - **Fragilidade conhecida:** a leitura real foi conferida na função; estes avisos foram testados só com o servidor simulado.
+
+## Tarefa 5c: layout para celular e computador
+- **Feita pelo líder**, no lugar do Antigravity, sem cota. Testes: 10 de 10; tudo junto: 180 de 180.
+- Tema escuro com verde-limão. Até 1023 px, barra inferior com "+" central; a partir de 1024 px, menu lateral, detalhe ao lado da lista e rateio em tabela.
+- **Medido nos testes em 320, 375, 768, 1023, 1024, 1280 e 1920 px:** rolagem lateral, texto cortado, contraste, tamanho de letra e alvos de toque. Fotos conferidas em 320, 375 e 1280 px.
+- **Fragilidades conhecidas:** só testado no Edge; falta celular real e Safari. Soltar um arquivo fora da área de Lançar abre o arquivo no lugar do app. O autor do layout foi também o revisor: falta a revisão do Antigravity.

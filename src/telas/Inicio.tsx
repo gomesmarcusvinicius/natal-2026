@@ -1,21 +1,26 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
+  CATEGORIAS,
   listarDespesas,
   listarFamilias,
   listarPessoas,
   obterConfiguracao,
+  ROTULO_SITUACAO,
   salvarAluguelTotal,
   type Despesa,
   type Familia,
   type Pessoa,
 } from '../dados.ts'
-import { formatarReais, lerReais } from '../formato.ts'
+import { formatarData, formatarReais, lerReais } from '../formato.ts'
+import { Icone } from '../Icone.tsx'
 import { calcularRateio } from '../rateio.ts'
+import type { AcoesLancar } from './Lancar.tsx'
 
 type Props = {
   eu: Pessoa
   sinalAtualizacao: number
-  aoIrParaLancar: () => void
+  aoAbrirAcao: (acao: keyof AcoesLancar) => void
+  aoVerDespesas: () => void
   aoSincronizarPendentes: (qtd: number) => void
 }
 
@@ -26,13 +31,19 @@ type DadosInicio = {
   aluguelTotalCentavos: number | null
 }
 
-function textoSaldo(saldoCentavos: number): string {
-  if (saldoCentavos > 0) return `${formatarReais(saldoCentavos)} a receber`
-  if (saldoCentavos < 0) return `${formatarReais(-saldoCentavos)} a pagar`
-  return 'Quite'
-}
+const ACOES = [
+  { acao: 'tirarFoto', rotulo: 'Tirar foto', icone: 'camera' },
+  { acao: 'escolherArquivo', rotulo: 'Escolher arquivo', icone: 'arquivo' },
+  { acao: 'digitar', rotulo: 'Digitar', icone: 'digitar' },
+] as const
 
-export function Inicio({ eu, sinalAtualizacao, aoIrParaLancar, aoSincronizarPendentes }: Props) {
+export function Inicio({
+  eu,
+  sinalAtualizacao,
+  aoAbrirAcao,
+  aoVerDespesas,
+  aoSincronizarPendentes,
+}: Props) {
   const [dados, setDados] = useState<DadosInicio | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
@@ -181,54 +192,82 @@ export function Inicio({ eu, sinalAtualizacao, aoIrParaLancar, aoSincronizarPend
   const resumoMinhaFamilia =
     rateio?.familias.find(f => f.familiaId === euAtual.familiaId) ?? null
 
+  const gastos = CATEGORIAS.map(c => ({
+    ...c,
+    centavos: aprovadas
+      .filter(d => d.categoria === c.valor)
+      .reduce((soma, d) => soma + d.valorCentavos, 0),
+  }))
+    .filter(c => c.centavos > 0)
+    .sort((a, b) => b.centavos - a.centavos)
+  const maiorGasto = gastos[0]?.centavos ?? 0
+  const nomes = new Map(dados.pessoas.map(p => [p.id, p.nome]))
+  const saldo = resumoMinhaFamilia?.saldoCentavos ?? 0
+
   return (
-    <section className="pilha" aria-labelledby="titulo-inicio">
-      <h2 id="titulo-inicio" className="sr-only">
-        Início
+    <section className="grade-inicio" aria-labelledby="titulo-inicio">
+      <h2 id="titulo-inicio" className="titulo-tela">
+        Olá, {eu.nome}
       </h2>
 
-      <button
-        type="button"
-        className="botao botao-primario botao-destaque"
-        onClick={aoIrParaLancar}
-      >
-        Lançar despesa
-      </button>
-
-      {dados.despesas.length === 0 && (
-        <div className="caixa-estado">
-          <p>Nenhuma despesa lançada ainda.</p>
+      <div className="pilha">
+        <div className="cartao-destaque" data-testid="painel-minha-familia">
+          <Icone nome="estrela" />
+          <h3>{minhaFamilia ? `Minha família: ${minhaFamilia.nome}` : 'Minha família'}</h3>
+          {rateio === null ? (
+            <p>Não há pagantes cadastrados para calcular a divisão.</p>
+          ) : resumoMinhaFamilia ? (
+            <>
+              <p>
+                {saldo === 0 ? (
+                  <strong className="valor-grande">Quite</strong>
+                ) : (
+                  <>
+                    <strong className="valor-grande">{formatarReais(Math.abs(saldo))}</strong>{' '}
+                    {saldo > 0 ? 'a receber' : 'a pagar'}
+                  </>
+                )}
+              </p>
+              <p>
+                Custo da família: {formatarReais(resumoMinhaFamilia.custoCentavos)}
+                <br />
+                Pago pela família: {formatarReais(resumoMinhaFamilia.pagoCentavos)}
+              </p>
+            </>
+          ) : null}
         </div>
-      )}
 
-      <div className="cartao" data-testid="painel-totais">
-        <h3 className="titulo-secao">Resumo das despesas</h3>
-        <div className="grade-detalhe">
-          <div className="linha-detalhe">
-            <span className="rotulo-detalhe">Total aprovado</span>
-            <span className="valor-detalhe">{formatarReais(totalAprovadoCentavos)}</span>
-          </div>
-          <div className="linha-detalhe">
-            <span className="rotulo-detalhe">Total pendente</span>
-            <span className="valor-detalhe">{formatarReais(totalPendenteCentavos)}</span>
-          </div>
+        <div className="acoes-rapidas">
+          {ACOES.map(({ acao, rotulo, icone }) => (
+            <button key={acao} type="button" onClick={() => aoAbrirAcao(acao)}>
+              <span className="circulo">
+                <Icone nome={icone} />
+              </span>
+              {rotulo}
+            </button>
+          ))}
         </div>
       </div>
 
       <div className="cartao pilha" data-testid="painel-aluguel">
-        <h3 className="titulo-secao" style={{ marginBottom: 0 }}>
+        <h3 className="titulo-secao">
           Aluguel da casa
         </h3>
 
         {dados.aluguelTotalCentavos === null ? (
-          <div className="grade-detalhe" style={{ margin: 0 }}>
+          <div className="grade-detalhe">
             <div className="linha-detalhe">
               <span className="rotulo-detalhe">Aluguel pago</span>
               <span className="valor-detalhe">{formatarReais(aluguelPagoCentavos)}</span>
             </div>
           </div>
         ) : (
-          <div className="grade-detalhe" style={{ margin: 0 }}>
+          <div className="grade-detalhe">
+            <progress
+              aria-label="Aluguel pago"
+              value={Math.min(aluguelPagoCentavos, dados.aluguelTotalCentavos)}
+              max={dados.aluguelTotalCentavos}
+            />
             <div className="linha-detalhe">
               <span className="rotulo-detalhe">Pago sobre o total</span>
               <span className="valor-detalhe">
@@ -297,31 +336,68 @@ export function Inicio({ eu, sinalAtualizacao, aoIrParaLancar, aoSincronizarPend
         )}
       </div>
 
-      <div className="cartao" data-testid="painel-minha-familia">
-        <h3 className="titulo-secao">
-          {minhaFamilia ? `Minha família: ${minhaFamilia.nome}` : 'Minha família'}
-        </h3>
+      <div className="cartao" data-testid="painel-totais">
+        <h3 className="titulo-secao">Resumo das despesas</h3>
+        <div className="dois-valores">
+          <div>
+            <span className="rotulo-detalhe">Aprovado</span>
+            <span className="valor-medio">{formatarReais(totalAprovadoCentavos)}</span>
+          </div>
+          <div>
+            <span className="rotulo-detalhe">Pendente</span>
+            <span className="valor-medio texto-pendente">{formatarReais(totalPendenteCentavos)}</span>
+          </div>
+        </div>
+      </div>
 
-        {rateio === null ? (
-          <div className="alerta-aviso">
-            Não há pagantes cadastrados para calcular a divisão.
-          </div>
-        ) : resumoMinhaFamilia ? (
-          <div className="grade-detalhe">
-            <div className="linha-detalhe">
-              <span className="rotulo-detalhe">Situação</span>
-              <span className="valor-detalhe">{textoSaldo(resumoMinhaFamilia.saldoCentavos)}</span>
-            </div>
-            <div className="linha-detalhe">
-              <span className="rotulo-detalhe">Custo da família</span>
-              <span className="valor-detalhe">{formatarReais(resumoMinhaFamilia.custoCentavos)}</span>
-            </div>
-            <div className="linha-detalhe">
-              <span className="rotulo-detalhe">Pago pela família</span>
-              <span className="valor-detalhe">{formatarReais(resumoMinhaFamilia.pagoCentavos)}</span>
-            </div>
-          </div>
-        ) : null}
+      {gastos.length > 0 && (
+        <div className="cartao" data-testid="painel-categorias">
+          <h3 className="titulo-secao">Aprovado por categoria</h3>
+          <ul className="lista-limpa">
+            {gastos.map(c => (
+              <li key={c.valor} className="gasto-categoria">
+                <span>{c.rotulo}</span> <strong>{formatarReais(c.centavos)}</strong>
+                <span className="barra-gasto" aria-hidden="true">
+                  <span style={{ width: `${(100 * c.centavos) / maiorGasto}%` }} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="cartao" data-testid="painel-ultimas">
+        <div className="linha-titulo">
+          <h3 className="titulo-secao">Últimas despesas</h3>
+          {dados.despesas.length > 0 && (
+            <button type="button" className="botao-discreto" onClick={aoVerDespesas}>
+              Ver todas
+            </button>
+          )}
+        </div>
+        {dados.despesas.length === 0 ? (
+          <p className="nota-simples">Nenhuma despesa lançada ainda.</p>
+        ) : (
+          <ul className="lista-limpa">
+            {dados.despesas.slice(0, 5).map(d => (
+              <li key={d.id} className="item-recente">
+                <span className="circulo">
+                  <Icone nome={d.categoria} />
+                </span>
+                <span className="item-recente-texto">
+                  <strong>{d.descricao}</strong>
+                  <span>
+                    {formatarData(d.data)} · {nomes.get(d.pagoPorId) ?? 'Desconhecido'}
+                  </span>
+                </span>
+                <span className="item-recente-valor">
+                  <strong>{formatarReais(d.valorCentavos)}</strong>
+                  <span className={`texto-${d.situacao}`}>{ROTULO_SITUACAO[d.situacao]}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   )

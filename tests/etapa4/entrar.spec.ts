@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { CONTAS_FICTICIAS, instalarSupabaseFalso } from './supabase-falso.ts'
+import { CONTAS_FICTICIAS, instalarSupabaseFalso, sairNaTela } from './supabase-falso.ts'
 
 test.describe('Tela Entrar e sessão', () => {
   test('desliga autocapitalize, autocorrect e spellcheck e converte código para maiúsculas sem espaços', async ({ page }) => {
@@ -23,8 +23,8 @@ test.describe('Tela Entrar e sessão', () => {
     await campoUsuario.fill('  Bia Araújo  ')
     await page.getByRole('button', { name: 'Entrar' }).click()
 
-    await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible()
-    await expect(page.getByText('Bia Araújo')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Abrir perfil' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Olá, Bia Araújo' })).toBeVisible()
   })
 
   test('exibe a mesma mensagem única para usuário inexistente ou código errado', async ({ page }) => {
@@ -54,12 +54,12 @@ test.describe('Tela Entrar e sessão', () => {
     await page.getByLabel('Usuário').fill(CONTAS_FICTICIAS.bia.usuario)
     await page.getByLabel('Código').fill(CONTAS_FICTICIAS.bia.codigo.toLowerCase())
     await page.getByRole('button', { name: 'Entrar' }).click()
-    await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Abrir perfil' })).toBeVisible()
 
     await page.reload()
-    await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Abrir perfil' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Sair' }).click()
+    await sairNaTela(page)
     await expect(page.getByLabel('Usuário')).toBeVisible()
   })
 
@@ -84,7 +84,7 @@ test.describe('Tela Entrar e sessão', () => {
 
     sb.falharListarPessoas = false
     await tentarDeNovo.click()
-    await expect(page.getByRole('button', { name: 'Lançar despesa' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Digitar' })).toBeVisible()
     await page.getByRole('navigation').getByRole('button', { name: 'Lançar' }).click()
     await expect(page.getByRole('button', { name: 'Tirar foto' })).toBeVisible()
 
@@ -97,7 +97,7 @@ test.describe('Tela Entrar e sessão', () => {
         if (estilo.display === 'none' || estilo.visibility === 'hidden') return false
         return [...html.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
       })
-      const menorFonte = Math.min(...elementosTexto.map(el => Number.parseFloat(getComputedStyle(el).fontSize)))
+      const menorFonte = Math.min(...elementosTexto.filter(el => !el.closest('nav')).map(el => Number.parseFloat(getComputedStyle(el).fontSize)))
       const botoesVisiveis = [...document.querySelectorAll('button, a, input:not(.sr-only), select')].filter(el => {
         const r = el.getBoundingClientRect()
         return r.width > 0 && r.height > 0

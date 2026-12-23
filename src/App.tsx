@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
 import {
   aoMudarSessao,
   contarPendentes,
@@ -8,14 +8,16 @@ import {
   type Pessoa,
   type Sessao,
 } from './dados.ts'
+import { Icone } from './Icone.tsx'
 import { Aprovar } from './telas/Aprovar.tsx'
 import { Despesas } from './telas/Despesas.tsx'
 import { Entrar } from './telas/Entrar.tsx'
 import { Inicio } from './telas/Inicio.tsx'
-import { Lancar } from './telas/Lancar.tsx'
+import { Lancar, type AcoesLancar } from './telas/Lancar.tsx'
+import { Avatar, Perfil } from './telas/Perfil.tsx'
 import { Rateio } from './telas/Rateio.tsx'
 
-type Aba = 'inicio' | 'lancar' | 'despesas' | 'rateio' | 'aprovar'
+type Aba = 'inicio' | 'lancar' | 'despesas' | 'rateio' | 'aprovar' | 'perfil'
 
 export function App() {
   const [verificandoSessao, setVerificandoSessao] = useState(true)
@@ -26,6 +28,7 @@ export function App() {
   const [aba, setAba] = useState<Aba>('inicio')
   const [sinalAtualizacao, setSinalAtualizacao] = useState(0)
   const [qtdPendentes, setQtdPendentes] = useState(0)
+  const acoesLancarRef = useRef<AcoesLancar>(null)
 
   useEffect(() => {
     let ativo = true
@@ -142,19 +145,79 @@ export function App() {
   const eu = pessoas.find(p => p.authId === sessao.authId) ?? null
   const abaEfetiva: Aba = aba === 'aprovar' && !eu?.admin ? 'inicio' : aba
 
+  const mostrarMenu = !carregandoPerfil && !erroPerfil && eu !== null
+
+  function itemMenu(destino: Aba, rotulo: string, icone: ComponentProps<typeof Icone>['nome'], classe = '') {
+    return (
+      <button
+        type="button"
+        className={`item-menu ${classe}`}
+        aria-current={abaEfetiva === destino ? 'page' : undefined}
+        onClick={() => irParaAba(destino)}
+      >
+        <Icone nome={icone} />
+        <span>{rotulo}</span>
+        {destino === 'aprovar' && (
+          <span className="contador-menu">
+            {qtdPendentes}
+            <span className="sr-only"> pendentes</span>
+          </span>
+        )}
+      </button>
+    )
+  }
+
+  function abrirAcaoRapida(acao: keyof AcoesLancar) {
+    irParaAba('lancar')
+    // Chamada direta, dentro do toque: o navegador só abre câmera e arquivos assim.
+    acoesLancarRef.current?.[acao]()
+  }
+
   return (
-    <>
+    <div className={mostrarMenu ? 'app com-menu' : 'app'}>
       <header className="cabecalho">
-        <div className="cabecalho-interno">
-          <div className="marca">
-            <h1 className="marca-titulo">Natal na Praia</h1>
-            {eu && <span className="marca-pessoa">{eu.nome}</span>}
-          </div>
-          <button type="button" className="botao-sair" onClick={() => void aoSair()}>
+        <h1 className="marca">
+          <Icone nome="estrela" />
+          Natal na Praia
+        </h1>
+        {mostrarMenu ? (
+          <button
+            type="button"
+            className="botao-avatar"
+            aria-label="Abrir perfil"
+            onClick={() => irParaAba('perfil')}
+          >
+            <Avatar nome={eu.nome} />
+          </button>
+        ) : (
+          <button type="button" className="botao-discreto" onClick={() => void aoSair()}>
             Sair
           </button>
-        </div>
+        )}
       </header>
+
+      {mostrarMenu && (
+        <nav className="menu" aria-label="Navegação principal">
+          <p className="marca so-largo">
+            <Icone nome="estrela" />
+            Natal na Praia
+          </p>
+          {itemMenu('inicio', 'Início', 'inicio')}
+          {itemMenu('despesas', 'Despesas', 'despesas')}
+          {itemMenu('lancar', 'Lançar', 'mais', 'item-lancar')}
+          {itemMenu('rateio', 'Rateio', 'rateio')}
+          {eu.admin
+            ? itemMenu('aprovar', 'Aprovar', 'aprovar')
+            : itemMenu('perfil', 'Perfil', 'perfil', 'so-estreito')}
+          <div className="menu-pessoa so-largo">
+            <Avatar nome={eu.nome} />
+            <span className="menu-nome">{eu.nome}</span>
+            <button type="button" className="botao-discreto" onClick={() => void aoSair()}>
+              Sair
+            </button>
+          </div>
+        </nav>
+      )}
 
       <main className="conteudo-principal">
         {carregandoPerfil && (
@@ -184,7 +247,8 @@ export function App() {
               <Inicio
                 eu={eu}
                 sinalAtualizacao={sinalAtualizacao}
-                aoIrParaLancar={() => irParaAba('lancar')}
+                aoAbrirAcao={abrirAcaoRapida}
+                aoVerDespesas={() => irParaAba('despesas')}
                 aoSincronizarPendentes={setQtdPendentes}
               />
             )}
@@ -192,6 +256,7 @@ export function App() {
             <div hidden={abaEfetiva !== 'lancar'}>
               <Lancar
                 key={eu.id}
+                acoes={acoesLancarRef}
                 authId={sessao.authId}
                 eu={eu}
                 pessoas={pessoas}
@@ -220,6 +285,8 @@ export function App() {
               />
             )}
 
+            {abaEfetiva === 'perfil' && <Perfil eu={eu} aoSair={() => void aoSair()} />}
+
             {abaEfetiva === 'aprovar' && eu.admin && (
               <Aprovar
                 eu={eu}
@@ -231,58 +298,6 @@ export function App() {
           </>
         )}
       </main>
-
-      {!carregandoPerfil && !erroPerfil && eu && (
-        <nav className="barra-inferior" aria-label="Navegação principal">
-          <div
-            className={`barra-inferior-interna ${eu.admin ? 'barra-inferior-cinco' : 'barra-inferior-quatro'}`}
-          >
-            <button
-              type="button"
-              className="botao-aba"
-              aria-current={abaEfetiva === 'inicio' ? 'page' : undefined}
-              onClick={() => irParaAba('inicio')}
-            >
-              Início
-            </button>
-            <button
-              type="button"
-              className="botao-aba"
-              aria-current={abaEfetiva === 'lancar' ? 'page' : undefined}
-              onClick={() => irParaAba('lancar')}
-            >
-              Lançar
-            </button>
-            <button
-              type="button"
-              className="botao-aba"
-              aria-current={abaEfetiva === 'despesas' ? 'page' : undefined}
-              onClick={() => irParaAba('despesas')}
-            >
-              Despesas
-            </button>
-            <button
-              type="button"
-              className="botao-aba"
-              aria-current={abaEfetiva === 'rateio' ? 'page' : undefined}
-              onClick={() => irParaAba('rateio')}
-            >
-              Rateio
-            </button>
-            {eu.admin && (
-              <button
-                type="button"
-                className="botao-aba"
-                aria-current={abaEfetiva === 'aprovar' ? 'page' : undefined}
-                onClick={() => irParaAba('aprovar')}
-              >
-                <span>Aprovar</span>
-                <span className="contador-aba">({qtdPendentes})</span>
-              </button>
-            )}
-          </div>
-        </nav>
-      )}
-    </>
+    </div>
   )
 }

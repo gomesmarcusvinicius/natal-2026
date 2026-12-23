@@ -233,7 +233,7 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
 
   return (
     <section className="pilha" aria-labelledby="titulo-aprovar">
-      <h2 id="titulo-aprovar" className="titulo-secao" style={{ marginBottom: 0 }}>
+      <h2 id="titulo-aprovar" className="titulo-tela">
         Aprovar despesas
       </h2>
 
@@ -248,7 +248,7 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
           <p>Nenhuma despesa pendente de aprovação.</p>
         </div>
       ) : (
-        <div className="pilha">
+        <div className="grade-aprovar">
           {pendentes.map(d => {
             const parecidas = naoRecusadas.filter(
               outra => outra.id !== d.id && saoParecidas(d, outra),

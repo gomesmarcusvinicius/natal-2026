@@ -6,6 +6,7 @@ import {
   IDS,
   instalarSupabaseFalso,
   type DespesaLinha,
+  sairNaTela,
 } from './supabase-falso.ts'
 
 function criarDespesasIniciais(): DespesaLinha[] {
@@ -129,7 +130,7 @@ test.describe('Tela Despesas', () => {
       await page.getByRole('button', { name: 'Voltar para lista' }).click()
     }
     expect(sb.urlsAssinadas).toHaveLength(0)
-    await page.getByRole('button', { name: 'Sair' }).click()
+    await sairNaTela(page)
 
     // 2. Autor (Bia): vê comprovante (URL assinada de 60 s no toque) nas três; edita/troca/exclui em pendente;
     // vê Corrigir e reenviar em recusada; não vê botões de alteração em aprovada.
@@ -167,7 +168,7 @@ test.describe('Tela Despesas', () => {
     await expect(page.getByRole('button', { name: 'Corrigir e reenviar' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Trocar comprovante' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Excluir' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Sair' }).click()
+    await sairNaTela(page)
 
     // 3. Administrador (Caio): vê comprovante, Editar e Excluir em qualquer uma, inclusive aprovada de outra pessoa
     await fazerLoginNaTela(page, 'caio')

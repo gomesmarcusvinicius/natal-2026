@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Icone } from '../Icone.tsx'
 import { entrarComCodigo, type Sessao } from '../dados.ts'
 
 type Props = {
@@ -36,7 +37,8 @@ export function Entrar({ aoEntrar }: Props) {
 
   return (
     <main className="tela-entrar">
-      <div className="banner-entrar">
+      <div className="cartao-destaque">
+        <Icone nome="estrela" />
         <h1>Natal na Praia</h1>
         <p>Saquarema 2026 — despesas da casa</p>
       </div>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { criarPngFicticio, fazerLoginNaTela, instalarSupabaseFalso } from './supabase-falso.ts'
+import { criarPngFicticio, fazerLoginNaTela, instalarSupabaseFalso, sairNaTela } from './supabase-falso.ts'
 const png = { name: 'n.png', mimeType: 'image/png', buffer: criarPngFicticio(300, 400) }
 async function comFoto(page: Page) {
   await fazerLoginNaTela(page)
@@ -296,7 +296,7 @@ test('H: Sair sem internet apaga o acesso do aparelho', async ({ page }) => {
   await fazerLoginNaTela(page)
   await expect(page.getByRole('navigation')).toBeVisible()
   await page.route('http://supabase.test/auth/v1/logout*', r => r.abort('failed'))
-  await page.getByRole('button', { name: 'Sair' }).click()
+  await sairNaTela(page)
   await expect(page.getByLabel('Usuário')).toBeVisible()
   await page.reload()
   await expect(page.getByLabel('Usuário')).toBeVisible()

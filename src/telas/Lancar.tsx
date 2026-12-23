@@ -1,4 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+  type Ref,
+} from 'react'
 import {
   apagarComprovante,
   CATEGORIAS,
@@ -13,6 +23,7 @@ import {
 } from '../dados.ts'
 import { saoParecidas } from '../duplicidade.ts'
 import { formatarData, formatarReais, lerReais } from '../formato.ts'
+import { Icone } from '../Icone.tsx'
 
 const LIMITE_BYTES = 5_242_880
 const LADO_MAXIMO_PX = 1600
@@ -143,7 +154,14 @@ export function ordenarPessoasParaPagador(pessoas: Pessoa[], euId: string): Pess
   return eu ? [eu, ...restantes] : restantes
 }
 
+export type AcoesLancar = {
+  tirarFoto: () => void
+  escolherArquivo: () => void
+  digitar: () => void
+}
+
 type Props = {
+  acoes: Ref<AcoesLancar>
   authId: string
   eu: Pessoa
   pessoas: Pessoa[]
@@ -152,7 +170,7 @@ type Props = {
 
 type Modo = 'escolha' | 'enviando-arquivo' | 'lendo' | 'formulario'
 
-export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
+export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Props) {
   const [modo, setModo] = useState<Modo>('escolha')
   const [erroEscolha, setErroEscolha] = useState<string | null>(null)
   const [arquivoPendenteTentativa, setArquivoPendenteTentativa] = useState<File | null>(null)
@@ -223,6 +241,15 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
     prepararNovoFormulario(false, null)
     setModo('formulario')
   }
+
+  // Só na escolha inicial: um lançamento já em andamento não pode ser apagado.
+  useImperativeHandle(acoes, () => ({
+    tirarFoto: () => refCamera.current?.click(),
+    escolherArquivo: () => refArquivo.current?.click(),
+    digitar: () => {
+      if (modo === 'escolha') iniciarSemComprovante()
+    },
+  }))
 
   async function processarArquivo(arquivo: File) {
     setErroEscolha(null)
@@ -306,6 +333,12 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
     e.target.value = ''
     if (!arquivo) return
     void processarArquivo(arquivo)
+  }
+
+  function aoSoltarArquivo(e: DragEvent) {
+    e.preventDefault()
+    const arquivo = e.dataTransfer.files[0]
+    if (arquivo) void processarArquivo(arquivo)
   }
 
   function pularLeitura() {
@@ -451,13 +484,19 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
 
   if (modo === 'escolha') {
     return (
-      <section className="cartao" aria-labelledby="titulo-lancar">
+      <section
+        className="cartao area-soltar"
+        aria-labelledby="titulo-lancar"
+        onDragOver={e => e.preventDefault()}
+        onDrop={aoSoltarArquivo}
+      >
         <h2 id="titulo-lancar" className="titulo-secao">
           Lançar despesa
         </h2>
         <p className="subtitulo-secao">
           Envie a foto ou o PDF da nota ou do Pix, ou digite o gasto manualmente.
         </p>
+        <p className="subtitulo-secao so-largo">Você também pode arrastar o arquivo para cá.</p>
 
         <div className="pilha-botoes">
           <button
@@ -465,6 +504,7 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
             className="botao botao-primario"
             onClick={() => refCamera.current?.click()}
           >
+            <Icone nome="camera" />
             Tirar foto
           </button>
           <label hidden htmlFor="entrada-camera-lancar">
@@ -486,6 +526,7 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
             className="botao botao-secundario"
             onClick={() => refArquivo.current?.click()}
           >
+            <Icone nome="arquivo" />
             Escolher arquivo
           </button>
           <label hidden htmlFor="entrada-arquivo-lancar">
@@ -506,6 +547,7 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
             className="botao botao-secundario"
             onClick={iniciarSemComprovante}
           >
+            <Icone nome="digitar" />
             Digitar sem comprovante
           </button>
         </div>
@@ -562,7 +604,7 @@ export function Lancar({ authId, eu, pessoas, aoConcluirLancamento }: Props) {
         Conferir e enviar
       </h2>
 
-      <form className="pilha" onSubmit={aoSubmeter} noValidate>
+      <form className="pilha form-colunas" onSubmit={aoSubmeter} noValidate>
         {avisoLeitura && (
           <div role="status" className="alerta-aviso">
             {avisoLeitura}
