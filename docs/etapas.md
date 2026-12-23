@@ -75,3 +75,9 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - **Previsão:** aluguel total + outros gastos lançados + média diária desde 24/12 pelos dias que faltam. Antes de 24/12 não há média, só o que já se conhece.
 - No celular, Aprovar saiu da barra e foi para o topo, para caber o Painel. Gastos por categoria saíram do Início e estão no Painel.
 - **Fragilidades conhecidas:** no primeiro dia a média usa só um dia, incompleto, e pode oscilar muito. Despesas recusadas não entram no gasto. Falta celular real e revisão independente.
+
+## Etapa 6: publicação (em andamento)
+- Site no ar: https://gomesmarcusvinicius.github.io/natal-2026/ . Cada envio para `main` confere tipos, roda os testes de contas e publica sozinho.
+- **Conferido no site real, com três contas fictícias já removidas:** entrar, código errado, ler nota (5,5 s), lançar, ver comprovante, aprovar, recusar, corrigir, reenviar, rateio, Painel e sessão mantida ao recarregar.
+- **Segurança conferida:** visitante não lê nenhuma tabela nem abre comprovante; cadastro público desligado.
+- **Falta:** criar os 17 acessos, lançar as parcelas do aluguel e testar em celular real.
