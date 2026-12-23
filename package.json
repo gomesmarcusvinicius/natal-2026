@@ -8,7 +8,7 @@
     "tipos": "tsc --noEmit"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
+    "@anthropic-ai/sdk": "1.23.0",
     "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2",

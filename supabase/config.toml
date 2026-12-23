@@ -1,0 +1,2 @@
+[functions.ler-comprovante]
+verify_jwt = false
