@@ -95,3 +95,10 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - **Testes antigos ajustados, só onde a regra pedida mudou:** saldos do Início e do Painel sem o aluguel; rótulos Aprovado e Recusado; medições de layout agora nos dois temas.
 - **Encontrado pelo líder nas fotos:** datas do gráfico encostadas no celular, ícone de Outros quase invisível e gráfico que pulava ao toque. Corrigidos, com teste novo para as datas e o pulo.
 - **Fragilidades conhecidas:** a leitura do comprovante foi testada só com servidor simulado nesta tarefa. Falta conferir animações e tema em iPhone e Android reais.
+
+## Tarefa 5g: desenhos das pessoas no app
+- Fotos escolhidas pelo dono, recortadas no computador e transformadas em desenho pelo ChatGPT (via Codex, só o recorte, sem nome). Estilo aprovado pelo dono antes de fazer os demais.
+- As imagens ficam na área privada `avatares` do Supabase (migração 0004), com o identificador da pessoa como nome. **Nunca no repositório, que é público.** Só quem está vinculado à casa vê; pelo app ninguém envia, troca ou apaga.
+- Avatar em círculo com borda da cor da família no topo, no Painel e no Perfil. Sem desenho, ou se a imagem falhar, aparecem as iniciais.
+- Testes: 226 de 226 (157 + 69).
+- **Fragilidade conhecida:** o link de cada imagem vale 24 horas; com o app aberto por mais tempo sem recarregar, podem voltar as iniciais até recarregar.

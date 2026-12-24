@@ -1,24 +1,10 @@
 import { useEffect, useState } from 'react'
+import { Avatar } from '../avatares.tsx'
 import { listarFamilias, type Pessoa } from '../dados.ts'
 import { SeletorTema } from '../tema.ts'
 
-function iniciais(nome: string): string {
-  const partes = nome.trim().split(/\s+/)
-  // Só o primeiro nome: duas letras, para não haver vários avatares iguais.
-  if (partes.length === 1) return partes[0]!.charAt(0).toUpperCase() + partes[0]!.charAt(1)
-  return (partes[0]!.charAt(0) + partes[partes.length - 1]!.charAt(0)).toUpperCase()
-}
-
 export function primeiroNome(nome: string): string {
   return nome.trim().split(/\s+/)[0] ?? nome
-}
-
-export function Avatar({ nome, grande = false }: { nome: string; grande?: boolean }) {
-  return (
-    <span className={grande ? 'avatar avatar-grande' : 'avatar'} aria-hidden="true">
-      {iniciais(nome)}
-    </span>
-  )
 }
 
 export function Perfil({ eu, aoSair }: { eu: Pessoa; aoSair: () => void }) {
@@ -39,7 +25,7 @@ export function Perfil({ eu, aoSair }: { eu: Pessoa; aoSair: () => void }) {
 
   return (
     <section className="cartao pilha perfil" aria-labelledby="titulo-perfil">
-      <Avatar nome={eu.nome} grande />
+      <Avatar pessoa={eu} grande />
       <h2 id="titulo-perfil" className="titulo-secao">
         {eu.nome}
       </h2>

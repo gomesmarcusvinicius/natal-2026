@@ -136,6 +136,8 @@ export async function instalarSupabaseFalso(page: Page) {
     operacoes,
     patchesDespesas,
     falharLoginRede: false,
+    pessoasComDesenho: [] as string[],
+    falharImagemDesenho: false,
     falharListarPessoas: false,
     falharListarFamilias: false,
     falharListarDespesas: false,
@@ -316,6 +318,23 @@ export async function instalarSupabaseFalso(page: Page) {
         return responderJson(route, resp.status, { erro: resp.erro })
       }
       return responderJson(route, resp.status ?? 200, resp.corpo)
+    }
+
+    if (url.pathname === '/storage/v1/object/sign/avatares') {
+      const { paths } = JSON.parse(req.postData() ?? '{}') as { paths: string[] }
+      return responderJson(route, 200, paths.map(path =>
+        estado.pessoasComDesenho.includes(path.replace('.webp', ''))
+          ? { path, signedURL: `/object/sign/avatares/${path}?token=t`, error: null }
+          : { path, signedURL: null, error: 'Either the object does not exist or you do not have access to it' },
+      ))
+    }
+    if (url.pathname.startsWith('/storage/v1/object/sign/avatares/')) {
+      if (estado.falharImagemDesenho) return route.abort('failed')
+      return route.fulfill({
+        status: 200,
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="teal"/></svg>',
+      })
     }
 
     if (url.pathname.startsWith('/storage/v1/object/sign/comprovantes/')) {

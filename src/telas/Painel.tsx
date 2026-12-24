@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { calcularAluguel, ratearDespesas } from '../aluguel.ts'
+import { Avatar } from '../avatares.tsx'
 import { type Pessoa } from '../dados.ts'
 import { useDadosCasa } from '../dadosCasa.ts'
 import { formatarData, formatarReais } from '../formato.ts'
@@ -7,7 +8,7 @@ import { GraficoCategorias, GraficoDias, GraficoSituacao } from '../Graficos.tsx
 import { Icone } from '../Icone.tsx'
 import { preverTotal, resumirGastos, resumirPessoa } from '../painel.ts'
 import { dataHojeIso } from './Lancar.tsx'
-import { Avatar, primeiroNome } from './Perfil.tsx'
+import { primeiroNome } from './Perfil.tsx'
 
 type Props = {
   eu: Pessoa
@@ -226,13 +227,6 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
                 ? p.familiaId !== familiaEfetivaId
                 : visao === 'individual' && p.id !== pessoa.id
             }
-            style={
-              {
-                '--matiz': Math.round(
-                  (360 * (ordemFamilia.get(p.familiaId) ?? 0)) / Math.max(1, familias.length),
-                ),
-              } as CSSProperties
-            }
           >
             <button
               type="button"
@@ -245,7 +239,7 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
               }
               onClick={() => tocarAvatar(p)}
             >
-              <Avatar nome={p.nome} />
+              <Avatar pessoa={p} />
               <span className="avatar-nome" aria-hidden="true">
                 {visao === 'casa' ? primeiroNome(p.nome) : p.nome}
               </span>

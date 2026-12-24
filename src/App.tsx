@@ -15,7 +15,8 @@ import { Despesas } from './telas/Despesas.tsx'
 import { Entrar } from './telas/Entrar.tsx'
 import { Inicio } from './telas/Inicio.tsx'
 import { Lancar, type AcoesLancar } from './telas/Lancar.tsx'
-import { Avatar, Perfil } from './telas/Perfil.tsx'
+import { Perfil } from './telas/Perfil.tsx'
+import { Avatar, ProvedorAvatares } from './avatares.tsx'
 import { Painel } from './telas/Painel.tsx'
 import { Rateio } from './telas/Rateio.tsx'
 
@@ -213,142 +214,144 @@ export function App() {
   }
 
   return (
-    <div className={mostrarMenu ? 'app com-menu' : 'app'}>
-      <header className="cabecalho">
-        <h1 className="marca">
-          <Icone nome="estrela" />
-          Natal 2026
-        </h1>
-        {mostrarMenu && eu.admin && itemMenu('aprovar', 'Aprovar', 'aprovar', 'item-topo')}
-        {mostrarMenu ? (
-          <button
-            type="button"
-            className="botao-avatar"
-            aria-label="Abrir perfil"
-            onClick={() => irParaAba('perfil')}
-          >
-            <Avatar nome={eu.nome} />
-          </button>
-        ) : (
-          <button type="button" className="botao-discreto" onClick={() => void aoSair()}>
-            Sair
-          </button>
-        )}
-      </header>
-
-      {mostrarMenu && (
-        <nav className="menu" aria-label="Navegação principal">
-          <p className="marca so-largo">
+    <ProvedorAvatares pessoas={pessoas}>
+      <div className={mostrarMenu ? 'app com-menu' : 'app'}>
+        <header className="cabecalho">
+          <h1 className="marca">
             <Icone nome="estrela" />
             Natal 2026
-          </p>
-          {itemMenu('inicio', 'Início', 'inicio')}
-          {itemMenu('painel', 'Painel', 'painel')}
-          {itemMenu('lancar', 'Lançar', 'mais', 'item-lancar')}
-          {itemMenu('despesas', 'Despesas', 'despesas')}
-          {itemMenu('rateio', 'Rateio', 'rateio')}
-          {eu.admin && itemMenu('aprovar', 'Aprovar', 'aprovar', 'so-largo')}
-          <SeletorTema classe="so-largo" />
-          <div className="menu-pessoa so-largo">
-            <Avatar nome={eu.nome} />
-            <span className="menu-nome">{eu.nome}</span>
+          </h1>
+          {mostrarMenu && eu.admin && itemMenu('aprovar', 'Aprovar', 'aprovar', 'item-topo')}
+          {mostrarMenu ? (
+            <button
+              type="button"
+              className="botao-avatar"
+              aria-label="Abrir perfil"
+              onClick={() => irParaAba('perfil')}
+            >
+              <Avatar pessoa={eu} />
+            </button>
+          ) : (
             <button type="button" className="botao-discreto" onClick={() => void aoSair()}>
               Sair
             </button>
-          </div>
-        </nav>
-      )}
+          )}
+        </header>
 
-      <main className="conteudo-principal">
-        {carregandoPerfil && (
-          <div className="caixa-estado" role="status">
-            <p>Carregando dados da casa...</p>
-          </div>
-        )}
-
-        {!carregandoPerfil && erroPerfil && (
-          <div className="caixa-estado">
-            <div role="alert" className="alerta-erro">
-              {erroPerfil}
+        {mostrarMenu && (
+          <nav className="menu" aria-label="Navegação principal">
+            <p className="marca so-largo">
+              <Icone nome="estrela" />
+              Natal 2026
+            </p>
+            {itemMenu('inicio', 'Início', 'inicio')}
+            {itemMenu('painel', 'Painel', 'painel')}
+            {itemMenu('lancar', 'Lançar', 'mais', 'item-lancar')}
+            {itemMenu('despesas', 'Despesas', 'despesas')}
+            {itemMenu('rateio', 'Rateio', 'rateio')}
+            {eu.admin && itemMenu('aprovar', 'Aprovar', 'aprovar', 'so-largo')}
+            <SeletorTema classe="so-largo" />
+            <div className="menu-pessoa so-largo">
+              <Avatar pessoa={eu} />
+              <span className="menu-nome">{eu.nome}</span>
+              <button type="button" className="botao-discreto" onClick={() => void aoSair()}>
+                Sair
+              </button>
             </div>
-            <button
-              type="button"
-              className="botao botao-primario"
-              onClick={() => void carregarPerfil(sessao.authId)}
-            >
-              Tentar de novo
-            </button>
-          </div>
+          </nav>
         )}
 
-        {!carregandoPerfil && !erroPerfil && eu && (
-          <>
-            {abaEfetiva === 'inicio' && (
-              <Inicio
-                eu={eu}
-                sinalAtualizacao={sinalAtualizacao}
-                aoAbrirAcao={abrirAcaoRapida}
-                aoVerDespesas={() => irParaAba('despesas')}
-                aoAbrirDespesa={abrirDespesaDoInicio}
-                aoSincronizarPendentes={setQtdPendentes}
-              />
-            )}
-
-            {abaEfetiva === 'painel' && (
-              <Painel
-                eu={eu}
-                sinalAtualizacao={sinalAtualizacao}
-                aoSincronizarPendentes={setQtdPendentes}
-              />
-            )}
-
-            <div hidden={abaEfetiva !== 'lancar'}>
-              <Lancar
-                key={eu.id}
-                acoes={acoesLancarRef}
-                authId={sessao.authId}
-                eu={eu}
-                pessoas={pessoas}
-                aoConcluirLancamento={() => {
-                  setSinalAtualizacao(v => v + 1)
-                  void atualizarEmSegundoPlano(sessao.authId)
-                  setAba(atual => (atual === 'lancar' ? 'despesas' : atual))
-                }}
-              />
+        <main className="conteudo-principal">
+          {carregandoPerfil && (
+            <div className="caixa-estado" role="status">
+              <p>Carregando dados da casa...</p>
             </div>
+          )}
 
-            {abaEfetiva === 'despesas' && (
-              <Despesas
-                authId={sessao.authId}
-                eu={eu}
-                pessoas={pessoas}
-                versaoLista={sinalAtualizacao}
-                despesaInicialId={despesaInicialId}
-                aoConsumirDespesaInicial={() => setDespesaInicialId(null)}
-                aoSincronizarPendentes={setQtdPendentes}
-              />
-            )}
+          {!carregandoPerfil && erroPerfil && (
+            <div className="caixa-estado">
+              <div role="alert" className="alerta-erro">
+                {erroPerfil}
+              </div>
+              <button
+                type="button"
+                className="botao botao-primario"
+                onClick={() => void carregarPerfil(sessao.authId)}
+              >
+                Tentar de novo
+              </button>
+            </div>
+          )}
 
-            {abaEfetiva === 'rateio' && (
-              <Rateio
-                sinalAtualizacao={sinalAtualizacao}
-                aoSincronizarPendentes={setQtdPendentes}
-              />
-            )}
+          {!carregandoPerfil && !erroPerfil && eu && (
+            <>
+              {abaEfetiva === 'inicio' && (
+                <Inicio
+                  eu={eu}
+                  sinalAtualizacao={sinalAtualizacao}
+                  aoAbrirAcao={abrirAcaoRapida}
+                  aoVerDespesas={() => irParaAba('despesas')}
+                  aoAbrirDespesa={abrirDespesaDoInicio}
+                  aoSincronizarPendentes={setQtdPendentes}
+                />
+              )}
 
-            {abaEfetiva === 'perfil' && <Perfil eu={eu} aoSair={() => void aoSair()} />}
+              {abaEfetiva === 'painel' && (
+                <Painel
+                  eu={eu}
+                  sinalAtualizacao={sinalAtualizacao}
+                  aoSincronizarPendentes={setQtdPendentes}
+                />
+              )}
 
-            {abaEfetiva === 'aprovar' && eu.admin && (
-              <Aprovar
-                eu={eu}
-                pessoas={pessoas}
-                sinalAtualizacao={sinalAtualizacao}
-                aoSincronizarPendentes={setQtdPendentes}
-              />
-            )}
-          </>
-        )}
-      </main>
-    </div>
+              <div hidden={abaEfetiva !== 'lancar'}>
+                <Lancar
+                  key={eu.id}
+                  acoes={acoesLancarRef}
+                  authId={sessao.authId}
+                  eu={eu}
+                  pessoas={pessoas}
+                  aoConcluirLancamento={() => {
+                    setSinalAtualizacao(v => v + 1)
+                    void atualizarEmSegundoPlano(sessao.authId)
+                    setAba(atual => (atual === 'lancar' ? 'despesas' : atual))
+                  }}
+                />
+              </div>
+
+              {abaEfetiva === 'despesas' && (
+                <Despesas
+                  authId={sessao.authId}
+                  eu={eu}
+                  pessoas={pessoas}
+                  versaoLista={sinalAtualizacao}
+                  despesaInicialId={despesaInicialId}
+                  aoConsumirDespesaInicial={() => setDespesaInicialId(null)}
+                  aoSincronizarPendentes={setQtdPendentes}
+                />
+              )}
+
+              {abaEfetiva === 'rateio' && (
+                <Rateio
+                  sinalAtualizacao={sinalAtualizacao}
+                  aoSincronizarPendentes={setQtdPendentes}
+                />
+              )}
+
+              {abaEfetiva === 'perfil' && <Perfil eu={eu} aoSair={() => void aoSair()} />}
+
+              {abaEfetiva === 'aprovar' && eu.admin && (
+                <Aprovar
+                  eu={eu}
+                  pessoas={pessoas}
+                  sinalAtualizacao={sinalAtualizacao}
+                  aoSincronizarPendentes={setQtdPendentes}
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+    </ProvedorAvatares>
   )
 }

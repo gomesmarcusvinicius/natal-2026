@@ -298,6 +298,19 @@ export async function criarUrlComprovante(caminho: string): Promise<string> {
   return data.signedUrl
 }
 
+/** Links dos desenhos, por pessoa. Quem não tem desenho fica de fora. */
+export async function criarUrlsAvatares(pessoaIds: string[]): Promise<Map<string, string>> {
+  const { data, error } = await supabase.storage
+    .from('avatares')
+    .createSignedUrls(pessoaIds.map(id => `${id}.webp`), 86_400)
+  if (error) throw new Error('Não foi possível carregar os desenhos.')
+  return new Map(
+    data.flatMap(item =>
+      item.path && item.signedUrl ? [[item.path.replace('.webp', ''), item.signedUrl]] : [],
+    ),
+  )
+}
+
 export async function criarDespesa(nova: NovaDespesa): Promise<void> {
   const { error } = await supabase.from('despesas').insert({
     id: nova.id,
