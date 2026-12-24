@@ -59,3 +59,11 @@ export function Carregando() {
 export function NomeDoApp() {
   return <span className="nome-app" role="img" aria-label="Natal 2026" />
 }
+
+export function AvisoDesatualizado() {
+  return (
+    <p role="status" className="alerta-aviso">
+      Não foi possível atualizar agora. Estes são os últimos dados carregados.
+    </p>
+  )
+}

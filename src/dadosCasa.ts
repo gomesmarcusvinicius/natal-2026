@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  dadosEmMemoria,
   listarDespesas,
   listarFamilias,
   listarPessoas,
@@ -9,7 +10,7 @@ import {
   type Pessoa,
 } from './dados.ts'
 
-type DadosCasa = {
+export type DadosCasa = {
   familias: Familia[]
   pessoas: Pessoa[]
   despesas: Despesa[]
@@ -21,11 +22,23 @@ export function filtrarFamiliasComPessoas(familias: Familia[], pessoas: Pessoa[]
   return familias.filter(f => comPessoas.has(f.id))
 }
 
+/** O que já foi carregado antes, se estiver completo. */
+export function dadosCasaEmMemoria(): DadosCasa | null {
+  const { familias, pessoas, despesas, configuracao } = dadosEmMemoria()
+  if (!familias || !pessoas || !despesas || !configuracao) return null
+  return {
+    familias: filtrarFamiliasComPessoas(familias, pessoas),
+    pessoas,
+    despesas,
+    aluguelTotalCentavos: configuracao.aluguelTotalCentavos,
+  }
+}
+
 export function useDadosCasa(
   sinalAtualizacao: number,
   aoSincronizarPendentes: (qtd: number) => void,
 ) {
-  const [dados, setDados] = useState<DadosCasa | null>(null)
+  const [dados, setDados] = useState(dadosCasaEmMemoria)
   const [erro, setErro] = useState<string | null>(null)
   const pedidoRef = useRef(0)
 
@@ -45,7 +58,7 @@ export function useDadosCasa(
       aoSincronizarPendentes(despesas.filter(d => d.situacao === 'pendente').length)
     } catch (falha) {
       if (pedidoRef.current !== pedido) return
-      // Só aparece quando ainda não há dados; uma atualização que falha mantém o que está na tela.
+      // Uma atualização que falha mantém o que está na tela, com um aviso.
       setErro(
         falha instanceof Error ? falha.message : 'Não foi possível carregar o resumo da casa.',
       )
@@ -60,7 +73,10 @@ export function useDadosCasa(
     dados,
     erro,
     recarregar: () => void carregar(),
-    definirAluguelTotal: (centavos: number | null) =>
-      setDados(atual => (atual ? { ...atual, aluguelTotalCentavos: centavos } : atual)),
+    definirAluguelTotal: (centavos: number | null) => {
+      // Uma busca pedida antes de salvar não pode trazer o valor antigo de volta.
+      pedidoRef.current++
+      setDados(atual => (atual ? { ...atual, aluguelTotalCentavos: centavos } : atual))
+    },
   }
 }

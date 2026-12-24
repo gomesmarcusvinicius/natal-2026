@@ -14,6 +14,7 @@ import {
   CATEGORIAS,
   excluirDespesa,
   enviarComprovante,
+  dadosEmMemoria,
   listarDespesas,
   listarDespesasAtivas,
   recusarDespesa,
@@ -28,7 +29,7 @@ import {
 } from '../dados.ts'
 import { saoParecidas } from '../duplicidade.ts'
 import { formatarData, formatarReais, lerReais } from '../formato.ts'
-import { Carregando, Icone, type NomeIcone } from '../Icone.tsx'
+import { AvisoDesatualizado, Carregando, Icone, type NomeIcone } from '../Icone.tsx'
 import { useTelaLarga } from '../telaLarga.ts'
 import { Comprovante } from './Comprovante.tsx'
 import {
@@ -89,7 +90,8 @@ export function Despesas({
   aoConsumirDespesaInicial,
   aoSincronizarPendentes,
 }: Props) {
-  const [despesas, setDespesas] = useState<Despesa[]>([])
+  const [despesas, setDespesas] = useState<Despesa[]>(() => dadosEmMemoria().despesas ?? [])
+  const [carregada, setCarregada] = useState(() => dadosEmMemoria().despesas !== undefined)
   const [carregando, setCarregando] = useState(true)
   const [erroLista, setErroLista] = useState<string | null>(null)
   const [filtro, setFiltro] = useState<Filtro>('todas')
@@ -124,6 +126,7 @@ export function Despesas({
   const refTrocaEdicao = useRef<HTMLInputElement>(null)
   const salvandoEdicaoRef = useRef(false)
   const recusandoRef = useRef(false)
+  // Também avança quando a pessoa muda algo: uma lista pedida antes não pode desfazer a mudança.
   const pedidoListaRef = useRef(0)
   const versaoAnteriorRef = useRef(versaoLista)
   const rolagemListaRef = useRef(0)
@@ -142,6 +145,7 @@ export function Despesas({
       const lista = await listarDespesas()
       if (pedidoListaRef.current !== pedido) return
       setDespesas(lista)
+      setCarregada(true)
     } catch (falha) {
       if (pedidoListaRef.current !== pedido) return
       setErroLista(
@@ -166,6 +170,7 @@ export function Despesas({
       .then(lista => {
         if (pedidoListaRef.current !== pedido) return
         setDespesas(lista)
+        setCarregada(true)
         setErroLista(null)
         setCarregando(false)
       })
@@ -201,11 +206,11 @@ export function Despesas({
     if (selecionada && acaoRolagemRef.current === 'detalhe') {
       acaoRolagemRef.current = null
       window.scrollTo(0, 0)
-    } else if (!selecionada && !carregando && acaoRolagemRef.current === 'restaurar') {
+    } else if (!selecionada && carregada && acaoRolagemRef.current === 'restaurar') {
       acaoRolagemRef.current = null
       window.scrollTo(0, rolagemListaRef.current)
     }
-  }, [larga, selecionada, carregando])
+  }, [larga, selecionada, carregada])
 
   const podeVerComprovante = Boolean(
     selecionada?.anexoPath && (eu.admin || selecionada.autorId === eu.id),
@@ -316,6 +321,7 @@ export function Despesas({
         await apagarComprovante(anexoAntigo).catch(() => {})
       }
 
+      pedidoListaRef.current++
       setDespesas(atual => atual.map(item => (item.id === atualizada.id ? atualizada : item)))
     } catch (falha) {
       setErroAcao(
@@ -416,6 +422,7 @@ export function Despesas({
         await apagarComprovante(anexoAntigo).catch(() => {})
       }
 
+      pedidoListaRef.current++
       setDespesas(atual => atual.map(item => (item.id === atualizada.id ? atualizada : item)))
       setArquivoEdicaoNovo(null)
       setParecidas([])
@@ -474,6 +481,7 @@ export function Despesas({
         }
         return
       }
+      pedidoListaRef.current++
       setDespesas(atual =>
         atual.map(item => (item.id === selecionada.id ? resultado.despesa : item)),
       )
@@ -496,6 +504,7 @@ export function Despesas({
     setErroAcao(null)
     try {
       await excluirDespesa(selecionada.id, selecionada.anexoPath)
+      pedidoListaRef.current++
       setDespesas(atual => atual.filter(item => item.id !== selecionada.id))
       voltarParaLista()
     } catch (falha) {
@@ -507,7 +516,7 @@ export function Despesas({
     }
   }
 
-  if (carregando) {
+  if (carregando && !carregada) {
     return (
       <div className="caixa-estado" role="status">
         <p>Carregando despesas...</p>
@@ -515,7 +524,7 @@ export function Despesas({
     )
   }
 
-  if (erroLista) {
+  if (erroLista && !carregada) {
     return (
       <div className="caixa-estado">
         <div role="alert" className="alerta-erro">
@@ -1139,6 +1148,7 @@ export function Despesas({
       <h2 id="titulo-lista-despesas" className="titulo-tela">
         Despesas
       </h2>
+      {erroLista && <AvisoDesatualizado />}
 
       {!selecionada && avisoConcorrencia && (
         <div role="alert" className="alerta-aviso" style={{ marginBottom: 14 }}>

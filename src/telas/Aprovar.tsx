@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   aprovarDespesa,
+  dadosEmMemoria,
   listarDespesas,
   listarPessoas,
   recusarDespesa,
@@ -12,6 +13,7 @@ import {
 } from '../dados.ts'
 import { saoParecidas } from '../duplicidade.ts'
 import { formatarData, formatarReais } from '../formato.ts'
+import { AvisoDesatualizado } from '../Icone.tsx'
 import { Comprovante } from './Comprovante.tsx'
 
 type Props = {
@@ -28,9 +30,9 @@ function compararMaisAntigaPrimeiro(a: Despesa, b: Despesa): number {
 }
 
 export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes }: Props) {
-  const [despesas, setDespesas] = useState<Despesa[]>([])
+  const [despesas, setDespesas] = useState<Despesa[]>(() => dadosEmMemoria().despesas ?? [])
   const [pessoasLista, setPessoasLista] = useState<Pessoa[]>(pessoas)
-  const [carregado, setCarregado] = useState(false)
+  const [carregado, setCarregado] = useState(() => dadosEmMemoria().despesas !== undefined)
   const [carregando, setCarregando] = useState(true)
   const [erroLista, setErroLista] = useState<string | null>(null)
 
@@ -152,6 +154,8 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
         await carregarFila(false)
         return
       }
+      // Uma lista pedida antes da decisão não pode desfazer o que mudou na tela.
+      pedidoRef.current++
       setDespesas(atual => {
         const novaLista = atual.map(item => (item.id === d.id ? resultado.despesa : item))
         aoSincronizarPendentes(novaLista.filter(item => item.situacao === 'pendente').length)
@@ -197,6 +201,8 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
         await carregarFila(false)
         return
       }
+      // Uma lista pedida antes da decisão não pode desfazer o que mudou na tela.
+      pedidoRef.current++
       setDespesas(atual => {
         const novaLista = atual.map(item => (item.id === d.id ? resultado.despesa : item))
         aoSincronizarPendentes(novaLista.filter(item => item.situacao === 'pendente').length)
@@ -251,6 +257,7 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
       <h2 id="titulo-aprovar" className="titulo-tela">
         Aprovar despesas
       </h2>
+      {erroLista && <AvisoDesatualizado />}
 
       {avisoTopo && (
         <div role="alert" className="alerta-aviso">

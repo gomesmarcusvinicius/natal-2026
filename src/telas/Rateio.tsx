@@ -9,9 +9,9 @@ import {
   type Familia,
   type Pessoa,
 } from '../dados.ts'
-import { filtrarFamiliasComPessoas } from '../dadosCasa.ts'
+import { dadosCasaEmMemoria, filtrarFamiliasComPessoas } from '../dadosCasa.ts'
 import { formatarReais } from '../formato.ts'
-import { Icone } from '../Icone.tsx'
+import { AvisoDesatualizado, Icone } from '../Icone.tsx'
 import { useTelaLarga } from '../telaLarga.ts'
 
 type Props = {
@@ -65,7 +65,7 @@ function SeloSituacaoAluguel({ fam }: { fam: AluguelFamilia }) {
 }
 
 export function Rateio({ sinalAtualizacao, aoSincronizarPendentes }: Props) {
-  const [dados, setDados] = useState<DadosRateio | null>(null)
+  const [dados, setDados] = useState<DadosRateio | null>(dadosCasaEmMemoria)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
@@ -182,6 +182,7 @@ export function Rateio({ sinalAtualizacao, aoSincronizarPendentes }: Props) {
       <h2 id="titulo-rateio" className="titulo-tela">
         Rateio
       </h2>
+      {erro && <AvisoDesatualizado />}
 
       <div className="pilha" data-testid="secao-aluguel">
         <h3 id="titulo-aluguel-familias" className="titulo-secao" style={{ marginBottom: 0 }}>

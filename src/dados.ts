@@ -167,6 +167,24 @@ function mapearDespesa(l: LinhaDespesa): Despesa {
   }
 }
 
+type Memoria = {
+  familias?: Familia[]
+  pessoas?: Pessoa[]
+  despesas?: Despesa[]
+  configuracao?: { aluguelTotalCentavos: number | null }
+}
+
+/**
+ * Última resposta de cada lista, para a tela abrir na hora e se atualizar por trás.
+ * Esquecer troca o objeto: uma busca que já estava a caminho grava no antigo e não volta com dado velho.
+ */
+let memoria: Memoria = {}
+export const dadosEmMemoria = (): Readonly<Memoria> => memoria
+
+function esquecerDespesas() {
+  memoria = { ...memoria, despesas: undefined }
+}
+
 export async function obterSessao(): Promise<Sessao | null> {
   const { data, error } = await supabase.auth.getSession()
   if (error || !data.session?.user) return null
@@ -175,6 +193,7 @@ export async function obterSessao(): Promise<Sessao | null> {
 
 export function aoMudarSessao(ouvinte: (sessao: Sessao | null) => void): () => void {
   const { data } = supabase.auth.onAuthStateChange((_evento, sessao) => {
+    if (!sessao) memoria = {}
     ouvinte(sessao?.user ? { authId: sessao.user.id } : null)
   })
   return () => data.subscription.unsubscribe()
@@ -233,10 +252,12 @@ export async function trocarCodigo(atual: string, novo: string): Promise<void> {
 export async function sairDaConta(): Promise<void> {
   // Apaga primeiro do aparelho: signOut mantém a sessão salva quando a rede falha.
   localStorage.removeItem(CHAVE_SESSAO)
+  memoria = {}
   await supabase.auth.signOut({ scope: 'local' })
 }
 
 export async function listarFamilias(): Promise<Familia[]> {
+  const destino = memoria
   const { data, error } = await supabase
     .from('familias')
     .select('*')
@@ -244,18 +265,20 @@ export async function listarFamilias(): Promise<Familia[]> {
   if (error || !data) {
     throw new Error('Não foi possível carregar as famílias.')
   }
-  return data as Familia[]
+  return (destino.familias = data as Familia[])
 }
 
 export async function listarPessoas(): Promise<Pessoa[]> {
+  const destino = memoria
   const { data, error } = await supabase.from('pessoas').select('*').order('nome', { ascending: true })
   if (error || !data) {
     throw new Error('Não foi possível carregar as pessoas.')
   }
-  return (data as LinhaPessoa[]).map(mapearPessoa)
+  return (destino.pessoas = (data as LinhaPessoa[]).map(mapearPessoa))
 }
 
 export async function listarDespesas(): Promise<Despesa[]> {
+  const destino = memoria
   const { data, error } = await supabase
     .from('despesas')
     .select('*')
@@ -264,7 +287,7 @@ export async function listarDespesas(): Promise<Despesa[]> {
   if (error || !data) {
     throw new Error('Não foi possível carregar as despesas.')
   }
-  return (data as LinhaDespesa[]).map(mapearDespesa)
+  return (destino.despesas = (data as LinhaDespesa[]).map(mapearDespesa))
 }
 
 export async function listarDespesasAtivas(): Promise<Despesa[]> {
@@ -349,6 +372,7 @@ export async function criarDespesa(nova: NovaDespesa): Promise<void> {
     tipo_documento: nova.tipoDocumento,
     anexo_path: nova.anexoPath,
   })
+  esquecerDespesas()
   if (error) {
     if (error.code === '23505') {
       await atualizarDespesa(nova.id, {
@@ -382,6 +406,7 @@ export async function atualizarDespesa(id: string, dados: AtualizacaoDespesa): P
     .eq('id', id)
     .select('*')
     .single()
+  esquecerDespesas()
   if (error || !data) {
     throw new Error('Não foi possível salvar as alterações.')
   }
@@ -389,13 +414,14 @@ export async function atualizarDespesa(id: string, dados: AtualizacaoDespesa): P
 }
 
 export async function obterConfiguracao(): Promise<{ aluguelTotalCentavos: number | null }> {
+  const destino = memoria
   const { data, error } = await supabase.from('configuracao').select('*').eq('id', true).single()
   if (error || !data) {
     throw new Error('Não foi possível carregar os dados do aluguel.')
   }
-  return {
+  return (destino.configuracao = {
     aluguelTotalCentavos: (data as { aluguel_total_centavos: number | null }).aluguel_total_centavos,
-  }
+  })
 }
 
 export async function salvarAluguelTotal(aluguelTotalCentavos: number | null): Promise<number | null> {
@@ -405,6 +431,7 @@ export async function salvarAluguelTotal(aluguelTotalCentavos: number | null): P
     .eq('id', true)
     .select('*')
     .single()
+  memoria = { ...memoria, configuracao: undefined }
   if (error || !data) {
     throw new Error('Não foi possível salvar o valor do aluguel.')
   }
@@ -427,6 +454,7 @@ export async function aprovarDespesa(id: string, atualizadaEm: string): Promise<
     .eq('situacao', 'pendente')
     .eq('atualizada_em', atualizadaEm)
     .select('*')
+  esquecerDespesas()
   if (error) {
     throw new Error('Não foi possível aprovar a despesa. Tente novamente.')
   }
@@ -453,6 +481,7 @@ export async function recusarDespesa(
     .eq('situacao', situacaoEsperada)
     .eq('atualizada_em', atualizadaEm)
     .select('*')
+  esquecerDespesas()
   if (error) {
     throw new Error('Não foi possível recusar a despesa. Tente novamente.')
   }
@@ -464,6 +493,7 @@ export async function recusarDespesa(
 
 export async function excluirDespesa(id: string, anexoPath: string | null): Promise<void> {
   const { data, error } = await supabase.from('despesas').delete().eq('id', id).select('id')
+  esquecerDespesas()
   if (error || !data || data.length === 0) {
     throw new Error('Não foi possível excluir a despesa.')
   }

@@ -115,3 +115,11 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - Quem não mudar continua com o código recebido.
 - Testes: 244 de 244 (167 + 77).
 - **Fragilidades conhecidas:** a troca foi testada só no simulador, não com uma conta real. Quem esquecer o código novo depende do administrador do Supabase; o arquivo de códigos do dono deixa de valer para quem mudar.
+
+## Tarefa 5j: telas abrem na hora
+- Causa da lentidão: cada troca de tela descartava os dados e esperava a internet de novo; o servidor e o banco estavam rápidos.
+- `src/dados.ts` guarda a última resposta de cada lista **só na memória** (some ao sair ou fechar). A tela abre com ela e se atualiza por trás; qualquer gravação de despesa ou do aluguel descarta a cópia guardada.
+- Se a atualização falhar, a tela mostra os últimos dados com um aviso.
+- Ao abrir o app, as listas são pedidas todas juntas, e não em fila.
+- Medido com 0,7 s por resposta: abrir 1,47 s (perfil comum, antes) e 0,78 s (administrador, depois); trocar de tela de 0,72 s para 0,08 s.
+- Testes: 247 de 247 (167 + 80).

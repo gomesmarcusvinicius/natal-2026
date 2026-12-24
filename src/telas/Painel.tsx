@@ -5,7 +5,7 @@ import { type Pessoa } from '../dados.ts'
 import { useDadosCasa } from '../dadosCasa.ts'
 import { formatarData, formatarReais } from '../formato.ts'
 import { GraficoCategorias, GraficoDias, GraficoSituacao } from '../Graficos.tsx'
-import { Icone } from '../Icone.tsx'
+import { AvisoDesatualizado, Icone } from '../Icone.tsx'
 import { preverTotal, resumirGastos, resumirPessoa } from '../painel.ts'
 import { dataHojeIso } from './Lancar.tsx'
 import { primeiroNome } from './Perfil.tsx'
@@ -155,6 +155,7 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
       <h2 id="titulo-painel" className="titulo-tela">
         Painel
       </h2>
+      {erro && <AvisoDesatualizado />}
 
       <div
         className="seletor-visao"

@@ -3,7 +3,7 @@ import { calcularAluguel, ratearDespesas } from '../aluguel.ts'
 import { ROTULO_SITUACAO, salvarAluguelTotal, type Pessoa } from '../dados.ts'
 import { useDadosCasa } from '../dadosCasa.ts'
 import { formatarData, formatarReais, lerReais } from '../formato.ts'
-import { Icone } from '../Icone.tsx'
+import { AvisoDesatualizado, Icone } from '../Icone.tsx'
 import type { AcoesLancar } from './Lancar.tsx'
 
 type Props = {
@@ -212,6 +212,7 @@ export function Inicio({
       <h2 id="titulo-inicio" className="titulo-tela">
         Olá, {eu.nome}
       </h2>
+      {erro && <AvisoDesatualizado />}
 
       <div className="pilha">
         <div className="cartao-destaque" data-testid="painel-minha-familia">

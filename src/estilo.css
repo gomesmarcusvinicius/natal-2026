@@ -1620,7 +1620,8 @@ thead th {
     margin-bottom: 20px;
   }
 
-  .grade-inicio > .titulo-tela {
+  .grade-inicio > .titulo-tela,
+  .grade-inicio > .alerta-aviso {
     column-span: all;
     margin-bottom: 20px;
   }

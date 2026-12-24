@@ -2,7 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Compone
 import {
   aoMudarSessao,
   contarPendentes,
+  listarDespesas,
+  listarFamilias,
   listarPessoas,
+  obterConfiguracao,
   obterSessao,
   sairDaConta,
   type Pessoa,
@@ -95,7 +98,14 @@ export function App() {
     setCarregandoPerfil(true)
     setErroPerfil(null)
     try {
-      const lista = await listarPessoas()
+      // Tudo junto: a tela Início abre com os dados prontos. Se um destes falhar, ela mesma avisa.
+      const ignorar = () => {}
+      const [lista] = await Promise.all([
+        listarPessoas(),
+        listarFamilias().catch(ignorar),
+        listarDespesas().catch(ignorar),
+        obterConfiguracao().catch(ignorar),
+      ])
       const pessoaAtual = lista.find(p => p.authId === authId)
       if (!pessoaAtual) {
         setErroPerfil('Sua conta não está vinculada a nenhuma pessoa da casa.')
@@ -103,12 +113,6 @@ export function App() {
         return
       }
       setPessoas(lista)
-      if (pessoaAtual.admin) {
-        const pendentes = await contarPendentes()
-        setQtdPendentes(pendentes)
-      } else {
-        setQtdPendentes(0)
-      }
     } catch (falha) {
       setErroPerfil(
         falha instanceof Error ? falha.message : 'Não foi possível carregar os dados da casa.',
