@@ -198,6 +198,12 @@ export function Inicio({
       })
     : null
 
+  const restoAluguel = aluguelMinhaFamilia
+    ? aluguelMinhaFamilia.devidoCentavos - aluguelMinhaFamilia.pagoCentavos
+    : 0
+  const rotuloResultado =
+    restoAluguel > 0 ? 'Falta pagar' : restoAluguel < 0 ? 'Quitou, pago a mais' : 'Quitou'
+
   const nomes = new Map(dados.pessoas.map(p => [p.id, p.nome]))
   const saldo = resumoMinhaFamilia?.saldoCentavos ?? 0
 
@@ -279,17 +285,27 @@ export function Inicio({
               </span>
             </div>
             {aluguelMinhaFamilia && (
-              <div className="linha-detalhe" data-testid="aluguel-minha-familia">
-                <span className="rotulo-detalhe">
+              <div data-testid="aluguel-minha-familia">
+                <h4 className="titulo-conta">
                   {minhaFamilia ? `Minha família (${minhaFamilia.nome})` : 'Minha família'}
-                </span>
-                <span className="valor-detalhe">
-                  Devido {formatarReais(aluguelMinhaFamilia.devidoCentavos)} · Pago{' '}
-                  {formatarReais(aluguelMinhaFamilia.pagoCentavos)} ·{' '}
-                  {aluguelMinhaFamilia.quitou
-                    ? 'Quitou'
-                    : `Falta ${formatarReais(aluguelMinhaFamilia.faltaCentavos)}`}
-                </span>
+                </h4>
+                <dl className="conta">
+                  <div>
+                    <dt>Devido</dt>
+                    <dd>{formatarReais(aluguelMinhaFamilia.devidoCentavos)}</dd>
+                  </div>
+                  <div>
+                    <dt>Já pago</dt>
+                    <dd>
+                      <span className="sinal-menos">−</span>
+                      {formatarReais(aluguelMinhaFamilia.pagoCentavos)}
+                    </dd>
+                  </div>
+                  <div className="conta-resultado">
+                    <dt>{rotuloResultado}</dt>
+                    <dd>{formatarReais(Math.abs(restoAluguel))}</dd>
+                  </div>
+                </dl>
               </div>
             )}
           </div>

@@ -93,7 +93,7 @@ html[data-tema='claro'] {
 
 body {
   margin: 0;
-  font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: 16px/1.45 'Google Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-variant-numeric: tabular-nums;
   background-color: var(--fundo);
   color: var(--texto);
@@ -203,6 +203,7 @@ p {
 
 .marca {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 8px;
   margin: 0;
@@ -219,7 +220,27 @@ p {
 }
 
 .marca .icone {
+  width: 20px;
+  height: 32px;
   color: var(--destaque-texto);
+  fill: currentColor;
+  stroke: none;
+}
+
+/* "Natal 2026" é um desenho das letras: a máscara deixa a cor seguir o tema. */
+.nome-app {
+  display: block;
+  flex: 0 1 158px;
+  width: 158px;
+  max-width: 100%;
+  aspect-ratio: 405 / 74;
+  background-color: currentColor;
+  -webkit-mask: url('./natal-2026.svg') center / contain no-repeat;
+  mask: url('./natal-2026.svg') center / contain no-repeat;
+}
+
+.cartao-destaque .nome-app {
+  width: min(230px, calc(100% - 52px));
 }
 
 .conteudo-principal {
@@ -1124,7 +1145,100 @@ select,
   background-color: var(--limao);
 }
 
+.botao-enviar {
+  justify-self: center;
+  transition: width 0.3s ease, color 0.2s, background-color 0.2s;
+}
+
+.botao-enviar[data-estado='certo'],
+.botao-enviar[data-estado='falta'] {
+  width: 64px;
+  padding: 0;
+  color: #ffffff;
+  opacity: 1;
+}
+
+.botao-enviar[data-estado='certo'] {
+  background-color: #1b7f37;
+}
+
+.botao-enviar[data-estado='falta'] {
+  background-color: #c81e2e;
+  animation: balancar 0.35s ease;
+}
+
+.botao-enviar .icone {
+  width: 28px;
+  height: 28px;
+  stroke-width: 3;
+  animation: surgir 0.3s ease;
+}
+
+@keyframes balancar {
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes surgir {
+  from {
+    transform: scale(0.3);
+  }
+}
+
 /* Listas e detalhes */
+
+.titulo-conta {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.conta {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.conta > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 0;
+}
+
+.conta dt {
+  color: var(--texto-suave);
+}
+
+.conta dd {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sinal-menos {
+  margin-right: 10px;
+}
+
+.conta > .conta-resultado {
+  margin-top: 5px;
+  padding-top: 8px;
+  border-top: 2px solid var(--texto);
+}
+
+.conta-resultado dt {
+  font-weight: 600;
+  color: var(--texto);
+}
+
+.conta-resultado dd {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
 
 .lista-despesas {
   display: flex;

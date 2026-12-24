@@ -25,6 +25,9 @@ import { saoParecidas } from '../duplicidade.ts'
 import { formatarData, formatarReais, lerReais } from '../formato.ts'
 import { Carregando, Icone } from '../Icone.tsx'
 
+/** Tempo para a pessoa ver o check antes de a tela mudar. */
+const TEMPO_CHECK_MS = 900
+
 const LIMITE_BYTES = 5_242_880
 const LADO_MAXIMO_PX = 1600
 
@@ -240,6 +243,42 @@ const IDS_CAMPOS_LANCAR: Record<CampoDespesaForm, string> = {
   tipoDocumento: 'campo-tipo-documento',
 }
 
+/** Vira um check verde quando a despesa é enviada e um x vermelho enquanto houver campo com erro. */
+function BotaoEnviar({
+  texto,
+  salvando,
+  enviada,
+  faltaCampo = false,
+  aoClicar,
+}: {
+  texto: string
+  salvando: boolean
+  enviada: boolean
+  faltaCampo?: boolean
+  aoClicar?: () => void
+}) {
+  const estado = enviada ? 'certo' : salvando ? 'enviando' : faltaCampo ? 'falta' : 'normal'
+  const rotulo = { certo: 'Enviada', enviando: 'Enviando...', falta: texto, normal: texto }[estado]
+  return (
+    <button
+      type={aoClicar ? 'button' : 'submit'}
+      className="botao botao-primario botao-enviar"
+      data-estado={estado}
+      aria-label={rotulo}
+      onClick={aoClicar}
+      disabled={salvando}
+    >
+      {estado === 'certo' ? (
+        <Icone nome="salvar" />
+      ) : estado === 'falta' ? (
+        <Icone nome="fechar" />
+      ) : (
+        rotulo
+      )}
+    </button>
+  )
+}
+
 export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Props) {
   const [modo, setModo] = useState<Modo>('escolha')
   const [erroEscolha, setErroEscolha] = useState<string | null>(null)
@@ -261,6 +300,7 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
   const [erroFormulario, setErroFormulario] = useState<string | null>(null)
   const [parecidas, setParecidas] = useState<Despesa[]>([])
   const [salvando, setSalvando] = useState(false)
+  const [enviada, setEnviada] = useState(false)
 
   const refCamera = useRef<HTMLInputElement>(null)
   const refArquivo = useRef<HTMLInputElement>(null)
@@ -560,6 +600,8 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
         anexoPath,
       })
 
+      setEnviada(true)
+      await new Promise(resolve => setTimeout(resolve, TEMPO_CHECK_MS))
       prepararNovoFormulario(false, null)
       setAvisoLeitura(null)
       setModo('escolha')
@@ -571,6 +613,7 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
     } finally {
       enviandoRef.current = false
       setSalvando(false)
+      setEnviada(false)
     }
   }
 
@@ -947,14 +990,12 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
               </div>
             ))}
             <div className="pilha-botoes">
-              <button
-                type="button"
-                className="botao botao-primario"
-                onClick={() => void enviarFormulario(true)}
-                disabled={salvando}
-              >
-                {salvando ? 'Enviando...' : 'Enviar mesmo assim'}
-              </button>
+              <BotaoEnviar
+                texto="Enviar mesmo assim"
+                salvando={salvando}
+                enviada={enviada}
+                aoClicar={() => void enviarFormulario(true)}
+              />
               <button
                 type="button"
                 className="botao botao-secundario"
@@ -967,9 +1008,12 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
           </div>
         ) : (
           <div className="pilha-botoes">
-            <button type="submit" className="botao botao-primario" disabled={salvando}>
-              {salvando ? 'Enviando...' : 'Enviar'}
-            </button>
+            <BotaoEnviar
+              texto="Enviar"
+              salvando={salvando}
+              enviada={enviada}
+              faltaCampo={Object.keys(errosCampos).length > 0}
+            />
             <button
               type="button"
               className="botao botao-secundario"

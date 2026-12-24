@@ -8,7 +8,7 @@ import {
   type Pessoa,
   type Sessao,
 } from './dados.ts'
-import { Icone } from './Icone.tsx'
+import { Icone, NomeDoApp } from './Icone.tsx'
 import { SeletorTema } from './tema.ts'
 import { Aprovar } from './telas/Aprovar.tsx'
 import { Despesas } from './telas/Despesas.tsx'
@@ -218,8 +218,8 @@ export function App() {
       <div className={mostrarMenu ? 'app com-menu' : 'app'}>
         <header className="cabecalho">
           <h1 className="marca">
-            <Icone nome="estrela" />
-            Natal 2026
+            <Icone nome="arvore" />
+            <NomeDoApp />
           </h1>
           {mostrarMenu && eu.admin && itemMenu('aprovar', 'Aprovar', 'aprovar', 'item-topo')}
           {mostrarMenu ? (
@@ -241,8 +241,8 @@ export function App() {
         {mostrarMenu && (
           <nav className="menu" aria-label="Navegação principal">
             <p className="marca so-largo">
-              <Icone nome="estrela" />
-              Natal 2026
+              <Icone nome="arvore" />
+              <NomeDoApp />
             </p>
             {itemMenu('inicio', 'Início', 'inicio')}
             {itemMenu('painel', 'Painel', 'painel')}

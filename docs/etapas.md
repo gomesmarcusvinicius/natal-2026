@@ -102,3 +102,10 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - Avatar em círculo com borda da cor da família no topo, no Painel e no Perfil. Sem desenho, ou se a imagem falhar, aparecem as iniciais.
 - Testes: 226 de 226 (157 + 69).
 - **Fragilidade conhecida:** o link de cada imagem vale 24 horas; com o app aberto por mais tempo sem recarregar, podem voltar as iniciais até recarregar.
+
+## Tarefa 5h: nome com fonte de Natal, Google Sans, conta do aluguel e botão Enviar
+- "Natal 2026" usa o contorno das letras da Stardust Christmas (`src/natal-2026.svg`). A fonte é grátis só para uso pessoal, por isso **o arquivo da fonte não entra no repositório público**. A árvore substituiu a estrela.
+- O resto do app usa Google Sans (licença aberta OFL), servida pelo próprio site.
+- Início: aluguel da minha família em forma de subtração, com "Falta pagar", "Quitou" ou "Quitou, pago a mais".
+- Botão Enviar: x vermelho enquanto houver campo com erro; check verde só depois que a despesa foi gravada, por 0,9 segundo antes de abrir Despesas.
+- Testes: 232 de 232 (157 + 75).

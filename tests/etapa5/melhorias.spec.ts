@@ -339,8 +339,8 @@ test.describe('Melhorias Etapa 5 (Blocos 1 a 6)', () => {
     await expect(page.locator('.cartao-destaque svg[data-icone="arvore"]')).toBeVisible()
 
     await fazerLoginNaTela(page, 'caio')
-    // Estrela na marca do cabeçalho continua, árvore no cartão verde do Início
-    await expect(page.locator('header .marca svg[data-icone="estrela"]')).toBeVisible()
+    // Árvore na marca do cabeçalho e no cartão verde do Início
+    await expect(page.locator('header .marca svg[data-icone="arvore"]')).toBeVisible()
     await expect(page.locator('.cartao-destaque svg[data-icone="arvore"]')).toBeVisible()
 
     // Últimas despesas no Início mantém ordem de criada_em (a de 15:00 vem antes da de 08:00) e usa masculino
