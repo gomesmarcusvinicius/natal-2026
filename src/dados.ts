@@ -99,8 +99,8 @@ export const ROTULO_TIPO_DOCUMENTO: Record<TipoDocumento, string> = {
 
 export const ROTULO_SITUACAO: Record<Situacao, string> = {
   pendente: 'Pendente',
-  aprovada: 'Aprovada',
-  recusada: 'Recusada',
+  aprovada: 'Aprovado',
+  recusada: 'Recusado',
 }
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'http://supabase.invalido'

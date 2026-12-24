@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { criarUrlComprovante } from '../dados.ts'
+import { Icone } from '../Icone.tsx'
 
 type Props = {
   caminho: string
@@ -108,6 +109,7 @@ export function Comprovante({ caminho, aoFechar }: Props) {
           Comprovante
         </h2>
         <button type="button" className="botao-discreto" onClick={aoFechar}>
+          <Icone nome="fechar" />
           Fechar
         </button>
       </div>
@@ -129,6 +131,7 @@ export function Comprovante({ caminho, aoFechar }: Props) {
               className="botao botao-primario"
               onClick={tentarNovamente}
             >
+              <Icone nome="atualizar" />
               Tentar de novo
             </button>
           </div>
@@ -143,6 +146,7 @@ export function Comprovante({ caminho, aoFechar }: Props) {
               rel="noopener noreferrer"
               className="botao botao-primario"
             >
+              <Icone nome="arquivo" />
               Abrir PDF
             </a>
           </div>

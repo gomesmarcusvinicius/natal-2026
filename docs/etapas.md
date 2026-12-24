@@ -87,3 +87,11 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - Mudou: comprovante abre dentro do app; administrador pode recusar despesa já aprovada; nomes sob os avatares; seta e data visíveis no iPhone; ações rápidas funcionam com formulário vazio; rolagem volta ao topo.
 - **Encontrado pelo líder na conferência, com testes que falhavam:** depois de cancelar um rascunho, Tirar foto não abria; renovar a sessão jogava a tela para o topo. Os dois corrigidos.
 - **Falta:** conferir em iPhone e Android reais.
+
+## Tarefa 5f: aluguel fora do rateio, gráficos e tema claro
+- Contas feitas pelo Codex, telas pelo Antigravity, revisão e correções do líder. Tudo junto: 222 de 222 (156 + 66).
+- Aluguel saiu do rateio e tem quadro próprio por família: devido, pago, falta e quitou. Famílias sem pessoas não aparecem.
+- Formulários marcam todos os campos com erro; três pontinhos durante a leitura; lista de despesas em 3 linhas, por data do comprovante; gráficos de linha, barras e rosca; tema claro, escuro ou do aparelho.
+- **Testes antigos ajustados, só onde a regra pedida mudou:** saldos do Início e do Painel sem o aluguel; rótulos Aprovado e Recusado; medições de layout agora nos dois temas.
+- **Encontrado pelo líder nas fotos:** datas do gráfico encostadas no celular, ícone de Outros quase invisível e gráfico que pulava ao toque. Corrigidos, com teste novo para as datas e o pulo.
+- **Fragilidades conhecidas:** a leitura do comprovante foi testada só com servidor simulado nesta tarefa. Falta conferir animações e tema em iPhone e Android reais.

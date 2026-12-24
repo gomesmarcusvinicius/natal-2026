@@ -23,7 +23,7 @@ import {
 } from '../dados.ts'
 import { saoParecidas } from '../duplicidade.ts'
 import { formatarData, formatarReais, lerReais } from '../formato.ts'
-import { Icone } from '../Icone.tsx'
+import { Carregando, Icone } from '../Icone.tsx'
 
 const LIMITE_BYTES = 5_242_880
 const LADO_MAXIMO_PX = 1600
@@ -154,6 +154,67 @@ export function ordenarPessoasParaPagador(pessoas: Pessoa[], euId: string): Pess
   return eu ? [eu, ...restantes] : restantes
 }
 
+export type CampoDespesaForm =
+  | 'valor'
+  | 'data'
+  | 'descricao'
+  | 'categoria'
+  | 'pagoPorId'
+  | 'tipoDocumento'
+
+export const ORDEM_CAMPOS_DESPESA: readonly CampoDespesaForm[] = [
+  'valor',
+  'data',
+  'descricao',
+  'categoria',
+  'pagoPorId',
+  'tipoDocumento',
+]
+
+export function erroCampoValor(valor: string): string | null {
+  return lerReais(valor) === null ? 'Informe um valor válido em reais (maior que zero).' : null
+}
+
+export function erroCampoData(data: string): string | null {
+  if (!data) return 'Informe a data da despesa.'
+  try {
+    formatarData(data)
+    return null
+  } catch {
+    return 'Informe uma data válida.'
+  }
+}
+
+export function erroCampoDescricao(descricao: string): string | null {
+  const limpa = descricao.trim()
+  return !limpa || limpa.length > 200 ? 'Informe a descrição (até 200 caracteres).' : null
+}
+
+export function erroCampoCategoria(categoria: Categoria | ''): string | null {
+  return !categoria ? 'Escolha uma categoria para a despesa.' : null
+}
+
+export function erroCampoPagoPor(pagoPorId: string): string | null {
+  return !pagoPorId ? 'Escolha quem pagou.' : null
+}
+
+export function erroCampoTipoDocumento(
+  tipoDocumento: TipoDocumento | '',
+  temComprovante: boolean,
+  textoComAnexo: string,
+  textoSemAnexo: string,
+): string | null {
+  if (!tipoDocumento) return 'Escolha o tipo de documento.'
+  if (temComprovante && tipoDocumento === 'sem_comprovante') return textoComAnexo
+  if (!temComprovante && tipoDocumento !== 'sem_comprovante') return textoSemAnexo
+  return null
+}
+
+export function juntarDescritores(...ids: (string | undefined | false | null)[]): string | undefined {
+  const validos = ids.filter((id): id is string => Boolean(id))
+  return validos.length > 0 ? validos.join(' ') : undefined
+}
+
 export type AcoesLancar = {
   tirarFoto: () => void
   escolherArquivo: () => void
@@ -169,6 +230,15 @@ type Props = {
 }
 
 type Modo = 'escolha' | 'enviando-arquivo' | 'lendo' | 'formulario'
+
+const IDS_CAMPOS_LANCAR: Record<CampoDespesaForm, string> = {
+  valor: 'campo-valor',
+  data: 'campo-data',
+  descricao: 'campo-descricao',
+  categoria: 'campo-categoria',
+  pagoPorId: 'campo-quem-pagou',
+  tipoDocumento: 'campo-tipo-documento',
+}
 
 export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Props) {
   const [modo, setModo] = useState<Modo>('escolha')
@@ -187,6 +257,7 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
   const [pagoPorId, setPagoPorId] = useState(eu.id)
   const [tipoDocumento, setTipoDocumento] = useState<TipoDocumento | ''>('sem_comprovante')
 
+  const [errosCampos, setErrosCampos] = useState<Partial<Record<CampoDespesaForm, string>>>({})
   const [erroFormulario, setErroFormulario] = useState<string | null>(null)
   const [parecidas, setParecidas] = useState<Despesa[]>([])
   const [salvando, setSalvando] = useState(false)
@@ -221,6 +292,16 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
     }
   }, [])
 
+  function limparErroSeCorrigido(campo: CampoDespesaForm, erroAtual: string | null) {
+    if (erroAtual !== null) return
+    setErrosCampos(atual => {
+      if (!atual[campo]) return atual
+      const copia = { ...atual }
+      delete copia[campo]
+      return copia
+    })
+  }
+
   function prepararNovoFormulario(comComprovante: boolean, caminho: string | null) {
     idFormularioRef.current = crypto.randomUUID()
     setAnexoPath(caminho)
@@ -231,6 +312,7 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
     setPagoPorId(eu.id)
     setPagadorLido(null)
     setTipoDocumento(comComprovante ? '' : 'sem_comprovante')
+    setErrosCampos({})
     setErroFormulario(null)
     setAvisoEmAndamento(null)
     setParecidas([])
@@ -248,15 +330,16 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
   const temRascunho =
     modo === 'enviando-arquivo' ||
     modo === 'lendo' ||
-    (modo === 'formulario' && Boolean(
-      anexoPath ||
-        valor.trim() ||
-        data ||
-        descricao.trim() ||
-        categoria ||
-        pagoPorId !== eu.id ||
-        tipoDocumento !== 'sem_comprovante',
-    ))
+    (modo === 'formulario' &&
+      Boolean(
+        anexoPath ||
+          valor.trim() ||
+          data ||
+          descricao.trim() ||
+          categoria ||
+          pagoPorId !== eu.id ||
+          tipoDocumento !== 'sem_comprovante',
+      ))
 
   useImperativeHandle(acoes, () => ({
     tirarFoto: () => {
@@ -324,7 +407,9 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
       if (pedidoLeituraRef.current !== pedidoAtual) return
       pedidoLeituraRef.current++
       timerLeituraRef.current = null
-      setAvisoLeitura('A leitura demorou mais de 20 segundos. Preencha e confira os dados manualmente.')
+      setAvisoLeitura(
+        'A leitura demorou mais de 20 segundos. Preencha e confira os dados manualmente.',
+      )
       setModo('formulario')
     }, 20_000)
 
@@ -356,7 +441,9 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
             : 'Somamos só os itens marcados à mão na nota. Confira o valor.',
         )
       } else if (nadaLido) {
-        setAvisoLeitura('Não foi possível identificar os dados no comprovante. Preencha os campos abaixo.')
+        setAvisoLeitura(
+          'Não foi possível identificar os dados no comprovante. Preencha os campos abaixo.',
+        )
       }
       setModo('formulario')
     } catch (falha) {
@@ -396,6 +483,7 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
     anexoNaoSalvoRef.current = null
     setAnexoPath(null)
     setParecidas([])
+    setErrosCampos({})
     setErroFormulario(null)
     setAvisoLeitura(null)
     setAvisoEmAndamento(null)
@@ -405,75 +493,46 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
     }
   }
 
-  type ValidacaoFormulario =
-    | { ok: false; erro: string }
-    | {
-        ok: true
-        dados: {
-          valorCentavos: number
-          data: string
-          descricao: string
-          categoria: Categoria
-          pagoPorId: string
-          tipoDocumento: TipoDocumento
-        }
-      }
-
-  function validarCampos(): ValidacaoFormulario {
-    const valorCentavos = lerReais(valor)
-    if (valorCentavos === null) {
-      return { ok: false, erro: 'Informe um valor válido em reais (maior que zero).' }
-    }
-    if (!data) {
-      return { ok: false, erro: 'Informe a data da despesa.' }
-    }
-    try {
-      formatarData(data)
-    } catch {
-      return { ok: false, erro: 'Informe uma data válida.' }
-    }
-    const descricaoLimpa = descricao.trim()
-    if (!descricaoLimpa || descricaoLimpa.length > 200) {
-      return { ok: false, erro: 'Informe a descrição (até 200 caracteres).' }
-    }
-    if (!categoria) {
-      return { ok: false, erro: 'Escolha uma categoria para a despesa.' }
-    }
-    if (!pagoPorId) {
-      return { ok: false, erro: 'Escolha quem pagou.' }
-    }
-    if (!tipoDocumento) {
-      return { ok: false, erro: 'Escolha o tipo de documento.' }
-    }
-    if (anexoPath && tipoDocumento === 'sem_comprovante') {
-      return { ok: false, erro: 'Escolha Nota ou cupom ou Pix para o comprovante enviado.' }
-    }
-    if (!anexoPath && tipoDocumento !== 'sem_comprovante') {
-      return { ok: false, erro: 'Sem arquivo anexado, o tipo deve ser Sem comprovante.' }
-    }
-    return {
-      ok: true,
-      dados: {
-        valorCentavos,
-        data,
-        descricao: descricaoLimpa,
-        categoria,
-        pagoPorId,
-        tipoDocumento,
-      },
-    }
-  }
-
   async function enviarFormulario(ignorarDuplicidade: boolean) {
     if (enviandoRef.current) return
     setErroFormulario(null)
 
-    const validacao = validarCampos()
-    if (!validacao.ok) {
-      setErroFormulario(validacao.erro)
+    const mapaErros: Partial<Record<CampoDespesaForm, string>> = {}
+    const eValor = erroCampoValor(valor)
+    if (eValor) mapaErros.valor = eValor
+    const eData = erroCampoData(data)
+    if (eData) mapaErros.data = eData
+    const eDesc = erroCampoDescricao(descricao)
+    if (eDesc) mapaErros.descricao = eDesc
+    const eCat = erroCampoCategoria(categoria)
+    if (eCat) mapaErros.categoria = eCat
+    const ePago = erroCampoPagoPor(pagoPorId)
+    if (ePago) mapaErros.pagoPorId = ePago
+    const eTipo = erroCampoTipoDocumento(
+      tipoDocumento,
+      Boolean(anexoPath),
+      'Escolha Nota ou cupom ou Pix para o comprovante enviado.',
+      'Sem arquivo anexado, o tipo deve ser Sem comprovante.',
+    )
+    if (eTipo) mapaErros.tipoDocumento = eTipo
+
+    const primeiroInvalido = ORDEM_CAMPOS_DESPESA.find(c => Boolean(mapaErros[c]))
+    if (primeiroInvalido) {
+      setErrosCampos(mapaErros)
+      setErroFormulario(mapaErros[primeiroInvalido]!)
+      document.getElementById(IDS_CAMPOS_LANCAR[primeiroInvalido])?.focus()
       return
     }
-    const { dados } = validacao
+
+    setErrosCampos({})
+    const dados = {
+      valorCentavos: lerReais(valor)!,
+      data,
+      descricao: descricao.trim(),
+      categoria: categoria as Categoria,
+      pagoPorId,
+      tipoDocumento: tipoDocumento as TipoDocumento,
+    }
 
     enviandoRef.current = true
     setSalvando(true)
@@ -481,9 +540,7 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
       if (!ignorarDuplicidade) {
         const ativas = await listarDespesasAtivas()
         const encontradas = ativas.filter(
-          d =>
-            d.id !== idFormularioRef.current &&
-            saoParecidas(dados, d),
+          d => d.id !== idFormularioRef.current && saoParecidas(dados, d),
         )
         if (encontradas.length > 0) {
           setParecidas(encontradas)
@@ -625,6 +682,7 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
       <div className="caixa-estado" role="status">
         {entradasArquivo}
         {avisoEmAndamento && <div className="alerta-aviso">{avisoEmAndamento}</div>}
+        <Carregando />
         <p>Enviando comprovante...</p>
       </div>
     )
@@ -635,7 +693,10 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
       <section className="caixa-estado" aria-live="polite">
         {entradasArquivo}
         {avisoEmAndamento && <div className="alerta-aviso">{avisoEmAndamento}</div>}
-        <p>Lendo comprovante, aguarde até 20 segundos...</p>
+        <div className="pilha" role="status">
+          <Carregando />
+          <p>Lendo comprovante, aguarde até 20 segundos...</p>
+        </div>
         <button type="button" className="botao botao-primario" onClick={pularLeitura}>
           Preencher sem esperar
         </button>
@@ -678,12 +739,21 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
             inputMode="decimal"
             placeholder="Ex.: 45,90"
             value={valor}
+            aria-invalid={errosCampos.valor ? 'true' : undefined}
+            aria-describedby={juntarDescritores(errosCampos.valor && 'erro-campo-valor')}
             onChange={e => {
-              setValor(e.target.value)
+              const novo = e.target.value
+              setValor(novo)
               setParecidas([])
+              limparErroSeCorrigido('valor', erroCampoValor(novo))
             }}
             disabled={salvando}
           />
+          {errosCampos.valor && (
+            <span id="erro-campo-valor" className="erro-campo">
+              {errosCampos.valor}
+            </span>
+          )}
         </div>
 
         <div className="campo">
@@ -693,11 +763,17 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
               id="campo-data"
               type="date"
               className={data ? undefined : 'data-vazia'}
-              aria-describedby={!data ? 'ajuda-campo-data' : undefined}
+              aria-invalid={errosCampos.data ? 'true' : undefined}
+              aria-describedby={juntarDescritores(
+                !data && 'ajuda-campo-data',
+                errosCampos.data && 'erro-campo-data',
+              )}
               value={data}
               onChange={e => {
-                setData(e.target.value)
+                const nova = e.target.value
+                setData(nova)
                 setParecidas([])
+                limparErroSeCorrigido('data', erroCampoData(nova))
               }}
               disabled={salvando}
             />
@@ -707,6 +783,11 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
               </span>
             )}
           </div>
+          {errosCampos.data && (
+            <span id="erro-campo-data" className="erro-campo">
+              {errosCampos.data}
+            </span>
+          )}
         </div>
 
         {avisoData && <div className="alerta-aviso">{avisoData}</div>}
@@ -718,9 +799,20 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
             type="text"
             maxLength={200}
             value={descricao}
-            onChange={e => setDescricao(e.target.value)}
+            aria-invalid={errosCampos.descricao ? 'true' : undefined}
+            aria-describedby={juntarDescritores(errosCampos.descricao && 'erro-campo-descricao')}
+            onChange={e => {
+              const nova = e.target.value
+              setDescricao(nova)
+              limparErroSeCorrigido('descricao', erroCampoDescricao(nova))
+            }}
             disabled={salvando}
           />
+          {errosCampos.descricao && (
+            <span id="erro-campo-descricao" className="erro-campo">
+              {errosCampos.descricao}
+            </span>
+          )}
         </div>
 
         <div className="campo">
@@ -728,9 +820,13 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
           <select
             id="campo-categoria"
             value={categoria}
+            aria-invalid={errosCampos.categoria ? 'true' : undefined}
+            aria-describedby={juntarDescritores(errosCampos.categoria && 'erro-campo-categoria')}
             onChange={e => {
-              setCategoria(e.target.value as Categoria | '')
+              const nova = e.target.value as Categoria | ''
+              setCategoria(nova)
               setParecidas([])
+              limparErroSeCorrigido('categoria', erroCampoCategoria(nova))
             }}
             disabled={salvando}
           >
@@ -741,6 +837,11 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
               </option>
             ))}
           </select>
+          {errosCampos.categoria && (
+            <span id="erro-campo-categoria" className="erro-campo">
+              {errosCampos.categoria}
+            </span>
+          )}
         </div>
 
         <div className="campo">
@@ -748,12 +849,18 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
           <select
             id="campo-quem-pagou"
             value={pagoPorId}
+            aria-invalid={errosCampos.pagoPorId ? 'true' : undefined}
+            aria-describedby={juntarDescritores(
+              pagadorLido && 'aviso-pagador-lido',
+              errosCampos.pagoPorId && 'erro-campo-quem-pagou',
+            )}
             onChange={e => {
-              setPagoPorId(e.target.value)
+              const novo = e.target.value
+              setPagoPorId(novo)
               setParecidas([])
+              limparErroSeCorrigido('pagoPorId', erroCampoPagoPor(novo))
             }}
             disabled={salvando}
-            aria-describedby={pagadorLido ? 'aviso-pagador-lido' : undefined}
           >
             {opcoesPessoas.map(p => (
               <option key={p.id} value={p.id}>
@@ -761,6 +868,11 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
               </option>
             ))}
           </select>
+          {errosCampos.pagoPorId && (
+            <span id="erro-campo-quem-pagou" className="erro-campo">
+              {errosCampos.pagoPorId}
+            </span>
+          )}
           {pagadorLido && (
             <div id="aviso-pagador-lido" className="alerta-aviso">
               No comprovante: Pix enviado por {pagadorLido}. Confira quem pagou.
@@ -774,7 +886,23 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
             <select
               id="campo-tipo-documento"
               value={tipoDocumento}
-              onChange={e => setTipoDocumento(e.target.value as TipoDocumento | '')}
+              aria-invalid={errosCampos.tipoDocumento ? 'true' : undefined}
+              aria-describedby={juntarDescritores(
+                errosCampos.tipoDocumento && 'erro-campo-tipo-documento',
+              )}
+              onChange={e => {
+                const novo = e.target.value as TipoDocumento | ''
+                setTipoDocumento(novo)
+                limparErroSeCorrigido(
+                  'tipoDocumento',
+                  erroCampoTipoDocumento(
+                    novo,
+                    true,
+                    'Escolha Nota ou cupom ou Pix para o comprovante enviado.',
+                    'Sem arquivo anexado, o tipo deve ser Sem comprovante.',
+                  ),
+                )
+              }}
               disabled={salvando}
             >
               <option value="">Escolha o tipo de documento</option>
@@ -786,8 +914,17 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
               id="campo-tipo-documento"
               type="text"
               value="Sem comprovante"
+              aria-invalid={errosCampos.tipoDocumento ? 'true' : undefined}
+              aria-describedby={juntarDescritores(
+                errosCampos.tipoDocumento && 'erro-campo-tipo-documento',
+              )}
               disabled
             />
+          )}
+          {errosCampos.tipoDocumento && (
+            <span id="erro-campo-tipo-documento" className="erro-campo">
+              {errosCampos.tipoDocumento}
+            </span>
           )}
         </div>
 
@@ -809,22 +946,24 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
                 <span>Lançado por: {mapaNomes.get(item.autorId) ?? 'Outra pessoa'}</span>
               </div>
             ))}
-            <button
-              type="button"
-              className="botao botao-primario"
-              onClick={() => void enviarFormulario(true)}
-              disabled={salvando}
-            >
-              {salvando ? 'Enviando...' : 'Enviar mesmo assim'}
-            </button>
-            <button
-              type="button"
-              className="botao botao-secundario"
-              onClick={() => setParecidas([])}
-              disabled={salvando}
-            >
-              Voltar
-            </button>
+            <div className="pilha-botoes">
+              <button
+                type="button"
+                className="botao botao-primario"
+                onClick={() => void enviarFormulario(true)}
+                disabled={salvando}
+              >
+                {salvando ? 'Enviando...' : 'Enviar mesmo assim'}
+              </button>
+              <button
+                type="button"
+                className="botao botao-secundario"
+                onClick={() => setParecidas([])}
+                disabled={salvando}
+              >
+                Voltar
+              </button>
+            </div>
           </div>
         ) : (
           <div className="pilha-botoes">

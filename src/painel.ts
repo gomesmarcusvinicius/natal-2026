@@ -13,14 +13,14 @@ function agrupar<C extends string>(lista: Gasto[], chave: (d: Gasto) => C): [C, 
   return [...grupos]
 }
 
-// Gasto = aprovado + pendente. Os dias não incluem o aluguel, que esconderia todo o resto.
-export function resumirGastos(despesas: Gasto[]) {
+// Gasto = aprovado + pendente. Por padrão, os dias excluem o aluguel.
+export function resumirGastos(despesas: Gasto[], comAluguelNosDias = false) {
   const daSituacao = (situacao: Situacao) => {
     const lista = despesas.filter(d => d.situacao === situacao)
     return { qtd: lista.length, centavos: somar(lista) }
   }
   const validas = despesas.filter(d => d.situacao !== 'recusada')
-  const dias = agrupar(validas.filter(d => d.categoria !== 'aluguel'), d => d.data)
+  const dias = agrupar(validas.filter(d => comAluguelNosDias || d.categoria !== 'aluguel'), d => d.data)
     .sort(([a], [b]) => (a < b ? -1 : 1))
   const maiorValor = Math.max(...dias.map(([, centavos]) => centavos))
   return {
@@ -34,6 +34,19 @@ export function resumirGastos(despesas: Gasto[]) {
     dias,
     maiorDia: dias.find(([, centavos]) => centavos === maiorValor)?.[0] ?? null,
   }
+}
+
+export function preencherDias(dias: [string, number][]): [string, number][] {
+  if (!dias.length) return []
+  const valores = new Map(dias)
+  const primeiro = new Date(dias[0]![0])
+  const ultimo = new Date(dias[dias.length - 1]![0])
+  const resultado: [string, number][] = []
+  for (let dia = primeiro; dia <= ultimo; dia.setUTCDate(dia.getUTCDate() + 1)) {
+    const data = dia.toISOString().slice(0, 10)
+    resultado.push([data, valores.get(data) ?? 0])
+  }
+  return resultado
 }
 
 // Aluguel é fixo; o restante segue a média diária da própria viagem.
@@ -65,14 +78,16 @@ export function resumirPessoa(pessoaId: string, despesas: Gasto[], rateio: Ratei
   const pagas = despesas.filter(d => d.pagoPorId === pessoaId)
   const cota = rateio?.cotas.find(c => c.pessoaId === pessoaId)
   const cotaCentavos = cota?.valorCentavos ?? 0
-  const pagoCentavos = somar(pagas.filter(d => d.situacao === 'aprovada'))
+  const aprovadas = pagas.filter(d => d.situacao === 'aprovada')
+  const rateavelPagoCentavos = somar(aprovadas.filter(d => d.categoria !== 'aluguel'))
   return {
     lancadas: lancadas.length,
     lancadoCentavos: somar(lancadas),
-    pagoCentavos,
+    pagoCentavos: somar(aprovadas),
+    rateavelPagoCentavos,
     aguardandoCentavos: somar(pagas.filter(d => d.situacao === 'pendente')),
     participa: cota !== undefined,
     cotaCentavos,
-    parcialCentavos: pagoCentavos - cotaCentavos,
+    parcialCentavos: rateavelPagoCentavos - cotaCentavos,
   }
 }

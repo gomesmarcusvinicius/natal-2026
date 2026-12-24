@@ -38,7 +38,7 @@ export function Entrar({ aoEntrar }: Props) {
   return (
     <main className="tela-entrar">
       <div className="cartao-destaque">
-        <Icone nome="estrela" />
+        <Icone nome="arvore" />
         <h1>Natal 2026</h1>
         <p>Despesas da casa em Saquarema</p>
       </div>

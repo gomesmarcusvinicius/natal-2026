@@ -67,58 +67,65 @@ async function problemas(page: Page) {
   })
 }
 
-for (const largura of LARGURAS) {
-  test(`${largura} px: menu certo, sem rolagem lateral, legível e nada atrás da barra`, async ({ page }) => {
-    const s = await instalarSupabaseFalso(page)
-    semear(s)
-    await page.setViewportSize({ width: largura, height: 740 })
-    await page.goto('/')
-    await expect(page.getByLabel('Usuário')).toBeVisible()
-    expect(await problemas(page)).toEqual([])
-    await fazerLoginNaTela(page, 'caio')
+for (const esquema of ['dark', 'light'] as const) {
+  for (const largura of LARGURAS) {
+    test(`${largura} px (${esquema}): menu certo, sem rolagem lateral, legível e nada atrás da barra`, async ({ page }) => {
+      const s = await instalarSupabaseFalso(page)
+      semear(s)
+      await page.emulateMedia({ colorScheme: esquema })
+      await page.setViewportSize({ width: largura, height: 740 })
+      await page.goto('/')
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-tema',
+        esquema === 'light' ? 'claro' : 'escuro',
+      )
+      await expect(page.getByLabel('Usuário')).toBeVisible()
+      expect(await problemas(page)).toEqual([])
+      await fazerLoginNaTela(page, 'caio')
 
-    const largo = largura >= 1024
-    const caixa = async () => (await nav(page).boundingBox())!
-    await expect(nav(page)).toBeVisible()
-    const c = await caixa()
-    if (largo) {
-      expect(c.x).toBe(0)
-      expect(c.height).toBe(740)
-      await expect(nav(page).getByRole('button', { name: 'Sair' })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Abrir perfil' })).toBeHidden()
-    } else {
-      expect(Math.round(c.y + c.height)).toBe(740)
-      expect(c.width).toBe(largura)
-      await expect(page.getByRole('button', { name: 'Abrir perfil' })).toBeVisible()
-    }
-
-    for (const aba of ['Início', 'Painel', 'Lançar', 'Despesas', 'Rateio', 'Aprovar']) {
-      await irPara(page, aba)
-      await expect(item(page, aba)).toHaveAttribute('aria-current', 'page')
-      await expect(page.getByText(/^Carregando/)).toHaveCount(0)
-      expect(await problemas(page), aba).toEqual([])
-      const ultimo = page.locator('main section:visible').last()
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-      const b = (await ultimo.boundingBox())!
-      if (!largo) expect(b.y + b.height, aba).toBeLessThanOrEqual((await caixa()).y)
-      if (largo) expect(b.x, aba).toBeGreaterThanOrEqual(c.width)
-      if (aba === 'Lançar') {
-        await page.getByRole('button', { name: 'Digitar sem comprovante' }).click()
-        expect(await problemas(page), 'formulário').toEqual([])
+      const largo = largura >= 1024
+      const caixa = async () => (await nav(page).boundingBox())!
+      await expect(nav(page)).toBeVisible()
+      const c = await caixa()
+      if (largo) {
+        expect(c.x).toBe(0)
+        expect(c.height).toBe(740)
+        await expect(nav(page).getByRole('button', { name: 'Sair' })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Abrir perfil' })).toBeHidden()
+      } else {
+        expect(Math.round(c.y + c.height)).toBe(740)
+        expect(c.width).toBe(largura)
+        await expect(page.getByRole('button', { name: 'Abrir perfil' })).toBeVisible()
       }
-      if (aba === 'Painel') {
-        for (const visao of ['Família', 'Individual']) {
-          await page.getByRole('button', { name: visao, exact: true }).click()
-          expect(await problemas(page), visao).toEqual([])
+
+      for (const aba of ['Início', 'Painel', 'Lançar', 'Despesas', 'Rateio', 'Aprovar']) {
+        await irPara(page, aba)
+        await expect(item(page, aba)).toHaveAttribute('aria-current', 'page')
+        await expect(page.getByText(/^Carregando/)).toHaveCount(0)
+        expect(await problemas(page), aba).toEqual([])
+        const ultimo = page.locator('main section:visible').last()
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+        const b = (await ultimo.boundingBox())!
+        if (!largo) expect(b.y + b.height, aba).toBeLessThanOrEqual((await caixa()).y)
+        if (largo) expect(b.x, aba).toBeGreaterThanOrEqual(c.width)
+        if (aba === 'Lançar') {
+          await page.getByRole('button', { name: 'Digitar sem comprovante' }).click()
+          expect(await problemas(page), 'formulário').toEqual([])
+        }
+        if (aba === 'Painel') {
+          for (const visao of ['Família', 'Individual']) {
+            await page.getByRole('button', { name: visao, exact: true }).click()
+            expect(await problemas(page), visao).toEqual([])
+          }
         }
       }
-    }
-    await irPara(page, 'Despesas')
-    await page.getByTestId('item-despesa').filter({ hasText: 'Gelo' }).click()
-    expect(await problemas(page), 'detalhe').toEqual([])
-    await page.getByRole('button', { name: 'Editar' }).click()
-    expect(await problemas(page), 'edição').toEqual([])
-  })
+      await irPara(page, 'Despesas')
+      await page.getByTestId('item-despesa').filter({ hasText: 'Gelo' }).click()
+      expect(await problemas(page), 'detalhe').toEqual([])
+      await page.getByRole('button', { name: 'Editar' }).click()
+      expect(await problemas(page), 'edição').toEqual([])
+    })
+  }
 }
 
 test('perfil mostra pessoa e família, e permite sair; o avatar do topo abre o Perfil', async ({ page }) => {
@@ -187,7 +194,7 @@ test('computador: detalhe ao lado da lista, edição protegida, tabela no rateio
   await expect(despesa('Carvão vegetal')).toBeEnabled()
 
   await irPara(page, 'Rateio')
-  const tabela = page.getByRole('table', { name: 'Por família' })
+  const tabela = page.getByRole('table', { name: 'Por família', exact: true })
   await expect(tabela.getByRole('columnheader')).toHaveText(['Família', 'Pagantes', 'Custo', 'Pago', 'Saldo'])
   await expect(tabela.getByRole('row', { name: /Família Mar/ })).toContainText('a receber')
 

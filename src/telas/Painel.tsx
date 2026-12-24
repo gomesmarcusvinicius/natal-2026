@@ -1,10 +1,11 @@
 import { useState, type CSSProperties } from 'react'
-import { ROTULO_CATEGORIA, ROTULO_SITUACAO, type Pessoa, type Situacao } from '../dados.ts'
+import { calcularAluguel, ratearDespesas } from '../aluguel.ts'
+import { type Pessoa } from '../dados.ts'
 import { useDadosCasa } from '../dadosCasa.ts'
 import { formatarData, formatarReais } from '../formato.ts'
+import { GraficoCategorias, GraficoDias, GraficoSituacao } from '../Graficos.tsx'
 import { Icone } from '../Icone.tsx'
 import { preverTotal, resumirGastos, resumirPessoa } from '../painel.ts'
-import { calcularRateio } from '../rateio.ts'
 import { dataHojeIso } from './Lancar.tsx'
 import { Avatar, primeiroNome } from './Perfil.tsx'
 
@@ -19,7 +20,6 @@ const VISOES = [
   { valor: 'familia', rotulo: 'Família' },
   { valor: 'individual', rotulo: 'Individual' },
 ] as const
-const SITUACOES: Situacao[] = ['aprovada', 'pendente', 'recusada']
 
 const despesasTexto = (qtd: number) => (qtd === 1 ? '1 despesa' : `${qtd} despesas`)
 const diaCurto = (data: string) => formatarData(data).slice(0, 5)
@@ -43,32 +43,13 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   )
 }
 
-function Barras({ itens }: { itens: { rotulo: string; centavos: number; nota?: string }[] }) {
-  const maior = Math.max(...itens.map(i => i.centavos))
-  return (
-    <ul className="lista-limpa">
-      {itens.map(({ rotulo, centavos, nota }) => (
-        <li key={rotulo} className="gasto-categoria">
-          <span>
-            {rotulo}
-            {nota && <span className="texto-aprovada"> · {nota}</span>}
-          </span>{' '}
-          <strong>{formatarReais(centavos)}</strong>
-          <span className="barra-gasto" aria-hidden="true">
-            <span style={{ width: `${(100 * centavos) / maior}%` }} />
-          </span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) {
   const { dados, erro, recarregar } = useDadosCasa(sinalAtualizacao, aoSincronizarPendentes)
   const [visao, setVisao] = useState<(typeof VISOES)[number]['valor']>('casa')
   const [visaoOrigem, setVisaoOrigem] = useState<'casa' | 'familia'>('casa')
   const [familiaId, setFamiliaId] = useState(eu.familiaId)
   const [pessoaId, setPessoaId] = useState(eu.id)
+  const [incluirAluguelDias, setIncluirAluguelDias] = useState(false)
 
   if (!dados) {
     return erro ? (
@@ -93,27 +74,56 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
     (a, b) => (ordemFamilia.get(a.familiaId) ?? 0) - (ordemFamilia.get(b.familiaId) ?? 0),
   )
   const familiaDe = new Map(pessoas.map(p => [p.id, p.familiaId]))
-  const familia = familias.find(f => f.id === familiaId)
+  const familia = familias.find(f => f.id === familiaId) ?? familias[0]
+  const familiaEfetivaId = familia?.id ?? familiaId
   const pessoa = pessoas.find(p => p.id === pessoaId) ?? eu
 
-  const rateio = calcularRateio(
-    familias,
-    pessoas,
-    despesas
-      .filter(d => d.situacao === 'aprovada')
-      .map(d => ({ autorId: d.autorId, pessoaId: d.pagoPorId, valorCentavos: d.valorCentavos })),
-  )
-  const saldoFamilia = rateio?.familias.find(f => f.familiaId === familiaId)
+  const rateio = ratearDespesas(familias, pessoas, despesas)
+  const aluguel = calcularAluguel(aluguelTotalCentavos, familias, pessoas, despesas)
+  const saldoFamilia = rateio?.familias.find(f => f.familiaId === familiaEfetivaId)
+  const aluguelFamilia = aluguel
+    ? (aluguel.familias.find(f => f.familiaId === familiaEfetivaId) ?? {
+        familiaId: familiaEfetivaId,
+        pagantes: 0,
+        devidoCentavos: 0,
+        pagoCentavos: 0,
+        pendenteCentavos: 0,
+        faltaCentavos: 0,
+        excedenteCentavos: 0,
+        quitou: true,
+      })
+    : null
+  const aluguelPagoFamiliaSemTotal = despesas
+    .filter(
+      d =>
+        d.categoria === 'aluguel' &&
+        d.situacao === 'aprovada' &&
+        familiaDe.get(d.pagoPorId) === familiaEfetivaId,
+    )
+    .reduce((soma, d) => soma + d.valorCentavos, 0)
+
   const resumo = resumirPessoa(pessoa.id, despesas, rateio)
 
   const daVisao = despesas.filter(
     d =>
       visao === 'casa' ||
-      (visao === 'familia' ? familiaDe.get(d.pagoPorId) === familiaId : d.pagoPorId === pessoa.id),
+      (visao === 'familia'
+        ? familiaDe.get(d.pagoPorId) === familiaEfetivaId
+        : d.pagoPorId === pessoa.id),
   )
-  const gastos = resumirGastos(daVisao)
+  const gastos = resumirGastos(daVisao, incluirAluguelDias)
   const previsao = preverTotal(despesas, aluguelTotalCentavos, dataHojeIso())
   const alvo = visao === 'familia' ? familia?.nome : pessoa.nome
+  const indiceVisao = Math.max(
+    0,
+    VISOES.findIndex(v => v.valor === visao),
+  )
+
+  const textoCotaAluguel = !aluguelTotalCentavos
+    ? 'Total não informado'
+    : !pessoa.pagante
+      ? 'Não participa'
+      : formatarReais(aluguel?.cotas.get(pessoa.id) ?? 0)
 
   function escolherPessoa(p: Pessoa) {
     setPessoaId(p.id)
@@ -145,7 +155,13 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
         Painel
       </h2>
 
-      <div className="seletor-visao" role="group" aria-label="Visão do painel">
+      <div
+        className="seletor-visao"
+        role="group"
+        aria-label="Visão do painel"
+        style={{ '--indice-visao': indiceVisao } as CSSProperties}
+      >
+        <span className="indicador-seletor" aria-hidden="true" />
         {VISOES.map(v => (
           <button
             key={v.valor}
@@ -161,7 +177,11 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
       {visao === 'familia' && (
         <div className="campo">
           <label htmlFor="painel-familia">Escolher família</label>
-          <select id="painel-familia" value={familiaId} onChange={e => setFamiliaId(e.target.value)}>
+          <select
+            id="painel-familia"
+            value={familiaEfetivaId}
+            onChange={e => setFamiliaId(e.target.value)}
+          >
             {familias.map(f => (
               <option key={f.id} value={f.id}>
                 {f.nome}
@@ -202,11 +222,15 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
           <li
             key={p.id}
             hidden={
-              visao === 'familia' ? p.familiaId !== familiaId : visao === 'individual' && p.id !== pessoa.id
+              visao === 'familia'
+                ? p.familiaId !== familiaEfetivaId
+                : visao === 'individual' && p.id !== pessoa.id
             }
             style={
               {
-                '--matiz': Math.round((360 * (ordemFamilia.get(p.familiaId) ?? 0)) / familias.length),
+                '--matiz': Math.round(
+                  (360 * (ordemFamilia.get(p.familiaId) ?? 0)) / Math.max(1, familias.length),
+                ),
               } as CSSProperties
             }
           >
@@ -229,11 +253,13 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
           </li>
         ))}
       </ul>
-      {visao === 'casa' && <p className="nota-simples">Toque em uma pessoa para ver o perfil dela.</p>}
+      {visao === 'casa' && (
+        <p className="nota-simples">Toque em uma pessoa para ver o perfil dela.</p>
+      )}
 
       <div className="grade-cartoes">
         <div className="cartao-destaque" data-testid="painel-destaque">
-          <Icone nome="estrela" />
+          <Icone nome="arvore" />
           {visao === 'casa' && (
             <>
               <h3>Gasto da casa até agora</h3>
@@ -278,23 +304,79 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
                   : pessoa.participaDasProprias
                     ? 'Entra na divisão só das despesas que lançar.'
                     : 'Não entra na divisão das despesas.'}
+                <br />
+                Já pagou: {formatarReais(resumo.rateavelPagoCentavos)}
               </p>
             </>
           )}
-          {visao !== 'casa' && <p>Conta só o que já foi aprovado.</p>}
+          {visao !== 'casa' && <p>Conta só despesas aprovadas, sem o aluguel.</p>}
         </div>
+
+        {visao === 'familia' && (
+          <div className="cartao pilha" data-testid="painel-aluguel-familia">
+            <h3 className="titulo-secao" style={{ marginBottom: 0 }}>
+              Aluguel: {alvo}
+            </h3>
+            {aluguelFamilia ? (
+              <div className="grade-detalhe" style={{ margin: 0 }}>
+                <Linha rotulo="Devido" valor={formatarReais(aluguelFamilia.devidoCentavos)} />
+                <Linha rotulo="Já pagou" valor={formatarReais(aluguelFamilia.pagoCentavos)} />
+                <div className="linha-detalhe">
+                  <span className="rotulo-detalhe">Situação</span>
+                  <div className="celula-situacao-aluguel">
+                    {aluguelFamilia.quitou ? (
+                      <span className="selo-situacao selo-aprovada">
+                        <Icone nome="aprovar" />
+                        <span>Quitou</span>
+                      </span>
+                    ) : (
+                      <span className="selo-situacao selo-pendente">
+                        <Icone nome="pendente" />
+                        <span>Falta {formatarReais(aluguelFamilia.faltaCentavos)}</span>
+                      </span>
+                    )}
+                    {aluguelFamilia.excedenteCentavos > 0 && (
+                      <span className="texto-aprovada">
+                        Pagou {formatarReais(aluguelFamilia.excedenteCentavos)} a mais
+                      </span>
+                    )}
+                    {aluguelFamilia.pendenteCentavos > 0 && (
+                      <span className="texto-pendente">
+                        {formatarReais(aluguelFamilia.pendenteCentavos)} aguardando aprovação
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="grade-detalhe" style={{ margin: 0 }}>
+                <Linha rotulo="Já pagou" valor={formatarReais(aluguelPagoFamiliaSemTotal)} />
+                <p className="nota-simples">
+                  O administrador ainda precisa informar o valor total do aluguel no Início.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
         {visao === 'individual' && (
           <div className="cartao" data-testid="painel-pessoa">
             <h3 className="titulo-secao">Participação</h3>
             <div className="grade-detalhe">
-              <Linha rotulo="Família" valor={familias.find(f => f.id === pessoa.familiaId)?.nome ?? ''} />
+              <Linha
+                rotulo="Família"
+                valor={familias.find(f => f.id === pessoa.familiaId)?.nome ?? ''}
+              />
+              <Linha rotulo="Cota do aluguel" valor={textoCotaAluguel} />
               <Linha
                 rotulo="Já lançou"
                 valor={`${despesasTexto(resumo.lancadas)} · ${formatarReais(resumo.lancadoCentavos)}`}
               />
-              <Linha rotulo="Já pagou" valor={formatarReais(resumo.pagoCentavos)} />
-              <Linha rotulo="Aguardando aprovação" valor={formatarReais(resumo.aguardandoCentavos)} />
+              <Linha rotulo="Já pagou no total" valor={formatarReais(resumo.pagoCentavos)} />
+              <Linha
+                rotulo="Aguardando aprovação"
+                valor={formatarReais(resumo.aguardandoCentavos)}
+              />
             </div>
             <p className="nota-simples nota-final">O acerto final é feito por família.</p>
           </div>
@@ -308,7 +390,10 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
             </p>
             <div className="grade-detalhe">
               <Linha rotulo="Aluguel" valor={formatarReais(previsao.aluguelCentavos)} />
-              <Linha rotulo="Outros gastos já lançados" valor={formatarReais(previsao.outrosCentavos)} />
+              <Linha
+                rotulo="Outros gastos já lançados"
+                valor={formatarReais(previsao.outrosCentavos)}
+              />
               {previsao.mediaDiaCentavos !== null && previsao.diasRestantes > 0 && (
                 <Linha
                   rotulo={`Próximos dias (${previsao.diasRestantes})`}
@@ -330,52 +415,45 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
           <h3 className="titulo-secao">
             {visao === 'casa' ? 'Situação das despesas' : `Despesas pagas por ${alvo}`}
           </h3>
-          {daVisao.length > 0 && (
-            <div className="barra-situacao" aria-hidden="true">
-              {SITUACOES.filter(s => gastos.situacoes[s].centavos > 0).map(s => (
-                <span key={s} className={`texto-${s}`} style={{ flexGrow: gastos.situacoes[s].centavos }} />
-              ))}
-            </div>
-          )}
-          <ul className="lista-limpa">
-            {SITUACOES.map(s => (
-              <li key={s} className="linha-detalhe">
-                <span>
-                  <span className={`texto-${s}`}>{ROTULO_SITUACAO[s]}</span>{' '}
-                  <span className="rotulo-detalhe">· {despesasTexto(gastos.situacoes[s].qtd)}</span>
-                </span>{' '}
-                <strong>{formatarReais(gastos.situacoes[s].centavos)}</strong>
-              </li>
-            ))}
-          </ul>
+          <GraficoSituacao situacoes={gastos.situacoes} />
         </div>
 
         <div className="cartao" data-testid="painel-dias">
-          <h3 className="titulo-secao">Gastos por dia, sem o aluguel</h3>
+          <div className="linha-titulo" style={{ marginBottom: 14 }}>
+            <h3 className="titulo-secao">
+              Gastos por dia, {incluirAluguelDias ? 'com o aluguel' : 'sem o aluguel'}
+            </h3>
+            <button
+              type="button"
+              className="botao-alternar"
+              aria-pressed={incluirAluguelDias}
+              onClick={() => setIncluirAluguelDias(v => !v)}
+            >
+              Incluir aluguel
+            </button>
+          </div>
           {gastos.maiorDia ? (
             <>
               {visao === 'casa' && (
-                <p className="resumo-grafico">O dia em que mais gastamos foi {diaCurto(gastos.maiorDia)}.</p>
+                <p className="resumo-grafico">
+                  O dia em que mais gastamos foi {diaCurto(gastos.maiorDia)}.
+                </p>
               )}
-              <Barras
-                itens={gastos.dias.map(([data, centavos]) => ({
-                  rotulo: diaCurto(data),
-                  centavos,
-                  nota: data === gastos.maiorDia && gastos.dias.length > 1 ? 'maior gasto' : undefined,
-                }))}
-              />
+              <GraficoDias dias={gastos.dias} maiorDia={gastos.maiorDia} />
             </>
           ) : (
-            <p className="nota-simples">Ainda não há gastos além do aluguel.</p>
+            <p className="nota-simples">
+              {incluirAluguelDias
+                ? 'Ainda não há gastos lançados.'
+                : 'Ainda não há gastos além do aluguel.'}
+            </p>
           )}
         </div>
 
         {gastos.categorias.length > 0 && (
           <div className="cartao" data-testid="painel-categorias">
             <h3 className="titulo-secao">Gastos por categoria</h3>
-            <Barras
-              itens={gastos.categorias.map(([c, centavos]) => ({ rotulo: ROTULO_CATEGORIA[c], centavos }))}
-            />
+            <GraficoCategorias categorias={gastos.categorias} />
           </div>
         )}
       </div>

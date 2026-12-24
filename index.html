@@ -6,6 +6,26 @@
     <meta name="theme-color" content="#080b14" />
     <meta name="robots" content="noindex" />
     <title>Natal 2026</title>
+    <script>
+      ;(function () {
+        var p = 'aparelho'
+        try {
+          var s = localStorage.getItem('natal-tema')
+          if (s === 'claro' || s === 'escuro' || s === 'aparelho') p = s
+        } catch (e) {}
+        var c =
+          p === 'claro' ||
+          (p === 'aparelho' &&
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: light)').matches)
+        var t = c ? 'claro' : 'escuro'
+        var d = document.documentElement
+        d.setAttribute('data-tema', t)
+        d.style.colorScheme = c ? 'light' : 'dark'
+        var m = document.querySelector('meta[name="theme-color"]')
+        if (m) m.setAttribute('content', c ? '#f2f4f8' : '#080b14')
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

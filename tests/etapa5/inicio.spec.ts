@@ -151,10 +151,11 @@ test.describe('Tela Início e navegação por abas', () => {
     await expect(painelFamilia).toContainText(/quite/i)
 
     // Adiciona despesas:
-    // - Aluguel aprovado pago por Bia (Família Mar): R$ 1.500,00
+    // - Aluguel aprovado pago por Bia (Família Mar): R$ 1.500,00 (fica fora do rateio)
+    // - Alimentação aprovada paga por Bia (Família Mar): R$ 1.500,00 (entra no rateio)
     // - Aluguel pendente pago por Duda: R$ 1.000,00 (não entra em aluguel pago nem aprovado)
     // - Alimentação recusada: R$ 500,00 (ignorada)
-    // Pagantes: Bia (Mar), Caio (Sol), Duda (Sol) -> 3 pagantes -> cota R$ 500,00 cada.
+    // Pagantes: Bia (Mar), Caio (Sol), Duda (Sol) -> 3 pagantes -> cota do rateio R$ 500,00 cada.
     // Família Sol (Caio + Duda): custo R$ 1.000,00, pagou R$ 0,00 -> R$ 1.000,00 a pagar.
     // Família Mar (Bia): custo R$ 500,00, pagou R$ 1.500,00 -> R$ 1.000,00 a receber.
     sb.despesas.push(
@@ -173,6 +174,22 @@ test.describe('Tela Início e navegação por abas', () => {
         decidida_em: '2026-12-23T10:00:00Z',
         criada_em: '2026-12-23T10:00:00Z',
         atualizada_em: '2026-12-23T10:00:00Z',
+      },
+      {
+        id: '70000000-0000-4000-8000-000000000013',
+        autor_id: IDS.pessoaBia,
+        pago_por_id: IDS.pessoaBia,
+        valor_centavos: 150_000,
+        data: '2026-12-23',
+        descricao: 'Compras da ceia aprovadas',
+        categoria: 'alimentacao',
+        tipo_documento: 'sem_comprovante',
+        anexo_path: null,
+        situacao: 'aprovada',
+        motivo_recusa: null,
+        decidida_em: '2026-12-23T10:30:00Z',
+        criada_em: '2026-12-23T10:30:00Z',
+        atualizada_em: '2026-12-23T10:30:00Z',
       },
       {
         id: '70000000-0000-4000-8000-000000000011',
@@ -218,7 +235,7 @@ test.describe('Tela Início e navegação por abas', () => {
     })
 
     const painelTotais = page.getByTestId('painel-totais')
-    await expect(painelTotais).toContainText('R$ 1.500,00')
+    await expect(painelTotais).toContainText('R$ 3.000,00')
     await expect(painelTotais).toContainText('R$ 1.000,00')
     await expect(campoAluguel).toHaveValue('4.000,00')
     await expect(painelFamilia).toContainText('R$ 1.000,00 a pagar')

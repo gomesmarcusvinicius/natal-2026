@@ -17,7 +17,8 @@ A casa começa em 24/12/2026. A ordem das etapas prioriza conseguir lançar desp
 ## 3. Regras
 
 ### Rateio
-- O total das despesas **aprovadas** é dividido igualmente entre os pagantes.
+- O total das despesas **aprovadas, sem o aluguel**, é dividido igualmente entre os pagantes.
+- **Aluguel, à parte (decidido pelo dono em 23/12):** cota = total do aluguel ÷ pagantes. A família deve a cota vezes os seus pagantes. O app mostra quanto ela pagou, quanto falta e se quitou.
 - Adolescentes, crianças e idosos não pagam. O custo deles é absorvido por todos os pagantes, não só pela família deles.
 - Cada pessoa tem uma marca "pagante: sim ou não", definida pelo administrador. O app não deduz isso por idade.
 - **Exceção pedida pelo dono:** uma pessoa pode ser marcada como "participa só das próprias despesas". Nas despesas que ela lançar, a divisão é entre todos os pagantes e ela. Nas demais, ela não entra. Vale quem lançou, não quem pagou.
@@ -80,7 +81,7 @@ Exemplo da exceção: 16 pagantes, R$ 1.600,00 em despesas gerais e R$ 170,00 la
 - **Informado pelo dono:** cada pessoa manda a sua parte por Pix a um responsável, que paga o proprietário. Cada Pix entra como despesa de Aluguel, com "quem pagou" = quem enviou o Pix. O responsável lança a própria parte e o que tiver completado do bolso, e **não** lança o valor cheio enviado ao proprietário, para não contar duas vezes. A soma dos lançamentos de uma parcela deve ser igual ao que o proprietário recebeu.
 - **Informado pelo dono:** um responsável da família pode enviar um só Pix pelos pagantes dela. É lançado uma vez, pelo valor cheio, com ele em "quem pagou": o crédito é da família.
 - **Informado pelo dono:** valor enviado a mais é abatido na última parcela daquela família. O Pix a mais é lançado normalmente, e o da última parcela vem menor.
-- O painel mostra total, pago (aprovado) e quanto falta. Só o que foi pago entra no rateio.
+- O painel mostra total, pago (aprovado) e quanto falta. Por família, mostra devido, pago e falta. O aluguel não entra no rateio das outras despesas.
 
 ### Privacidade
 - Todos veem valores, categorias, quem lançou e quem pagou.

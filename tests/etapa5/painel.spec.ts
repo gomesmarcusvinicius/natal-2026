@@ -25,7 +25,7 @@ test('Painel: visões, avatares que mudam de tamanho, perfil da pessoa, situaç�
   const destaque = page.getByTestId('painel-destaque')
   await expect(destaque).toContainText('R$ 2.160,00')
   await expect(page.getByTestId('painel-situacao').getByRole('listitem')).toHaveText([
-    /Aprovada.*3 despesas.*2\.100,00/, /Pendente.*1 despesa.*60,00/, /Recusada.*1 despesa.*20,00/,
+    /Aprovado.*3 despesas.*2\.100,00/, /Pendente.*1 despesa.*60,00/, /Recusado.*1 despesa.*20,00/,
   ])
   const dias = page.getByTestId('painel-dias')
   await expect(dias).toContainText('O dia em que mais gastamos foi 24/12')
@@ -42,24 +42,24 @@ test('Painel: visões, avatares que mudam de tamanho, perfil da pessoa, situaç�
   await page.getByRole('button', { name: 'Ver perfil de Bia Araújo' }).click()
   await expect(page.getByRole('button', { name: 'Individual', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(lado).toBe(144)
-  await expect(destaque).toContainText('R$ 700,00 a receber')
-  await expect(destaque).toContainText('Parte na divisão: R$ 700,00')
+  await expect(destaque).toContainText('R$ 33,33 a receber')
+  await expect(destaque).toContainText('Parte na divisão: R$ 366,67')
   const pessoa = page.getByTestId('painel-pessoa')
   await expect(pessoa).toContainText('3 despesas · R$ 1.460,00')
   await expect(pessoa).toContainText('R$ 1.400,00')
   await expect(pessoa).toContainText('R$ 60,00')
 
-  // Trocar de pessoa pela lista
+  // Trocar de pessoa pela lista (Duda pagou R$ 700,00 de alimentação; cota sem aluguel R$ 366,66 -> R$ 333,34 a receber)
   await page.getByLabel('Escolher pessoa').selectOption({ value: IDS.pessoaDuda })
-  await expect(destaque).toContainText('Quite')
+  await expect(destaque).toContainText('R$ 333,34 a receber')
 
-  // Família: tamanho médio, só quem é da família, saldo da família
+  // Família: tamanho médio, só quem é da família, saldo da família sem aluguel
   await page.getByRole('button', { name: 'Família', exact: true }).click()
   await expect(destaque).toContainText('Família Sol')
-  await expect(destaque).toContainText('R$ 700,00 a pagar')
+  await expect(destaque).toContainText('R$ 33,33 a pagar')
   await page.getByLabel('Escolher família').selectOption({ label: 'Família Mar' })
   await expect.poll(lado).toBe(84)
-  await expect(destaque).toContainText('R$ 700,00 a receber')
+  await expect(destaque).toContainText('R$ 33,33 a receber')
   await page.getByRole('button', { name: 'Casa', exact: true }).click()
   await expect.poll(lado).toBe(44)
 })

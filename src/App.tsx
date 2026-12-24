@@ -9,6 +9,7 @@ import {
   type Sessao,
 } from './dados.ts'
 import { Icone } from './Icone.tsx'
+import { SeletorTema } from './tema.ts'
 import { Aprovar } from './telas/Aprovar.tsx'
 import { Despesas } from './telas/Despesas.tsx'
 import { Entrar } from './telas/Entrar.tsx'
@@ -247,6 +248,7 @@ export function App() {
           {itemMenu('despesas', 'Despesas', 'despesas')}
           {itemMenu('rateio', 'Rateio', 'rateio')}
           {eu.admin && itemMenu('aprovar', 'Aprovar', 'aprovar', 'so-largo')}
+          <SeletorTema classe="so-largo" />
           <div className="menu-pessoa so-largo">
             <Avatar nome={eu.nome} />
             <span className="menu-nome">{eu.nome}</span>

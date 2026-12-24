@@ -16,6 +16,11 @@ type DadosCasa = {
   aluguelTotalCentavos: number | null
 }
 
+export function filtrarFamiliasComPessoas(familias: Familia[], pessoas: Pessoa[]): Familia[] {
+  const comPessoas = new Set(pessoas.map(p => p.familiaId))
+  return familias.filter(f => comPessoas.has(f.id))
+}
+
 export function useDadosCasa(
   sinalAtualizacao: number,
   aoSincronizarPendentes: (qtd: number) => void,
@@ -28,13 +33,14 @@ export function useDadosCasa(
     const pedido = ++pedidoRef.current
     setErro(null)
     try {
-      const [familias, pessoas, despesas, config] = await Promise.all([
+      const [todasFamilias, pessoas, despesas, config] = await Promise.all([
         listarFamilias(),
         listarPessoas(),
         listarDespesas(),
         obterConfiguracao(),
       ])
       if (pedidoRef.current !== pedido) return
+      const familias = filtrarFamiliasComPessoas(todasFamilias, pessoas)
       setDados({ familias, pessoas, despesas, aluguelTotalCentavos: config.aluguelTotalCentavos })
       aoSincronizarPendentes(despesas.filter(d => d.situacao === 'pendente').length)
     } catch (falha) {

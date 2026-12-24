@@ -28,11 +28,26 @@ import {
 } from '../dados.ts'
 import { saoParecidas } from '../duplicidade.ts'
 import { formatarData, formatarReais, lerReais } from '../formato.ts'
+import { Carregando, Icone, type NomeIcone } from '../Icone.tsx'
 import { useTelaLarga } from '../telaLarga.ts'
 import { Comprovante } from './Comprovante.tsx'
-import { avisoParaData, ordenarPessoasParaPagador, prepararArquivoComprovante } from './Lancar.tsx'
+import {
+  avisoParaData,
+  erroCampoCategoria,
+  erroCampoData,
+  erroCampoDescricao,
+  erroCampoPagoPor,
+  erroCampoTipoDocumento,
+  erroCampoValor,
+  juntarDescritores,
+  ORDEM_CAMPOS_DESPESA,
+  ordenarPessoasParaPagador,
+  prepararArquivoComprovante,
+  type CampoDespesaForm,
+} from './Lancar.tsx'
 
 type Filtro = 'todas' | Situacao
+type AcaoOcupada = 'trocando' | 'salvando' | 'recusando' | 'excluindo' | null
 
 type Props = {
   authId: string
@@ -48,6 +63,21 @@ function iconeSituacao(situacao: Situacao): string {
   if (situacao === 'aprovada') return '✓'
   if (situacao === 'recusada') return '✕'
   return '•'
+}
+
+function compararPorDataComprovante(a: Despesa, b: Despesa): number {
+  if (a.data !== b.data) return a.data > b.data ? -1 : 1
+  if (a.criadaEm !== b.criadaEm) return a.criadaEm > b.criadaEm ? -1 : 1
+  return a.id > b.id ? -1 : a.id < b.id ? 1 : 0
+}
+
+const IDS_CAMPOS_EDICAO: Record<CampoDespesaForm, string> = {
+  valor: 'edicao-valor',
+  data: 'edicao-data',
+  descricao: 'edicao-descricao',
+  categoria: 'edicao-categoria',
+  pagoPorId: 'edicao-quem-pagou',
+  tipoDocumento: 'edicao-tipo-documento',
 }
 
 export function Despesas({
@@ -69,11 +99,13 @@ export function Despesas({
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)
   const [recusando, setRecusando] = useState(false)
   const [motivoRecusa, setMotivoRecusa] = useState('')
+  const [erroMotivoRecusa, setErroMotivoRecusa] = useState<string | null>(null)
   const [avisoConcorrencia, setAvisoConcorrencia] = useState<string | null>(null)
 
   const [caminhoComprovante, setCaminhoComprovante] = useState<string | null>(null)
 
-  const [ocupadoAcao, setOcupadoAcao] = useState(false)
+  const [acaoAtual, setAcaoAtual] = useState<AcaoOcupada>(null)
+  const ocupadoAcao = acaoAtual !== null
   const [erroAcao, setErroAcao] = useState<string | null>(null)
 
   // Campos de edição
@@ -84,6 +116,7 @@ export function Despesas({
   const [pagoPorId, setPagoPorId] = useState(eu.id)
   const [tipoDocumento, setTipoDocumento] = useState<TipoDocumento | ''>('sem_comprovante')
   const [arquivoEdicaoNovo, setArquivoEdicaoNovo] = useState<File | null>(null)
+  const [errosEdicao, setErrosEdicao] = useState<Partial<Record<CampoDespesaForm, string>>>({})
   const [parecidas, setParecidas] = useState<Despesa[]>([])
 
   const larga = useTelaLarga()
@@ -146,6 +179,8 @@ export function Despesas({
     setConfirmandoExclusao(false)
     setRecusando(false)
     setMotivoRecusa('')
+    setErroMotivoRecusa(null)
+    setErrosEdicao({})
     setErroAcao(null)
     setAvisoConcorrencia(null)
     setParecidas([])
@@ -180,14 +215,24 @@ export function Despesas({
     aoSincronizarPendentes?.(despesas.filter(d => d.situacao === 'pendente').length)
   }, [despesas, aoSincronizarPendentes])
 
+  function limparErroEdicaoSeCorrigido(campo: CampoDespesaForm, erroAtual: string | null) {
+    if (erroAtual !== null) return
+    setErrosEdicao(atual => {
+      if (!atual[campo]) return atual
+      const copia = { ...atual }
+      delete copia[campo]
+      return copia
+    })
+  }
+
   function abrirComprovante(caminho: string) {
     setErroAcao(null)
     setCaminhoComprovante(caminho)
   }
 
   const despesasFiltradas = useMemo(() => {
-    if (filtro === 'todas') return despesas
-    return despesas.filter(d => d.situacao === filtro)
+    const base = filtro === 'todas' ? despesas : despesas.filter(d => d.situacao === filtro)
+    return [...base].sort(compararPorDataComprovante)
   }, [despesas, filtro])
 
   function abrirDetalhe(d: Despesa) {
@@ -200,6 +245,8 @@ export function Despesas({
     setConfirmandoExclusao(false)
     setRecusando(false)
     setMotivoRecusa('')
+    setErroMotivoRecusa(null)
+    setErrosEdicao({})
     setErroAcao(null)
     setAvisoConcorrencia(null)
     setParecidas([])
@@ -214,6 +261,8 @@ export function Despesas({
     setConfirmandoExclusao(false)
     setRecusando(false)
     setMotivoRecusa('')
+    setErroMotivoRecusa(null)
+    setErrosEdicao({})
     setErroAcao(null)
     setAvisoConcorrencia(null)
     setParecidas([])
@@ -227,12 +276,14 @@ export function Despesas({
     setPagoPorId(d.pagoPorId)
     setTipoDocumento(d.tipoDocumento)
     setArquivoEdicaoNovo(null)
+    setErrosEdicao({})
     setParecidas([])
     setErroAcao(null)
     setAvisoConcorrencia(null)
     setConfirmandoExclusao(false)
     setRecusando(false)
     setMotivoRecusa('')
+    setErroMotivoRecusa(null)
     setEditando(true)
   }
 
@@ -241,7 +292,7 @@ export function Despesas({
     e.target.value = ''
     if (!arquivo || !selecionada || ocupadoAcao) return
 
-    setOcupadoAcao(true)
+    setAcaoAtual('trocando')
     setErroAcao(null)
     const anexoAntigo = selecionada.anexoPath
     try {
@@ -271,7 +322,7 @@ export function Despesas({
         falha instanceof Error ? falha.message : 'Não foi possível trocar o comprovante.',
       )
     } finally {
-      setOcupadoAcao(false)
+      setAcaoAtual(null)
     }
   }
 
@@ -289,57 +340,49 @@ export function Despesas({
     if (!selecionada || salvandoEdicaoRef.current) return
     setErroAcao(null)
 
-    const valorCentavos = lerReais(valor)
-    if (valorCentavos === null) {
-      setErroAcao('Informe um valor válido em reais (maior que zero).')
-      return
-    }
-    if (!data) {
-      setErroAcao('Informe a data da despesa.')
-      return
-    }
-    try {
-      formatarData(data)
-    } catch {
-      setErroAcao('Informe uma data válida.')
-      return
-    }
-    const descricaoLimpa = descricao.trim()
-    if (!descricaoLimpa || descricaoLimpa.length > 200) {
-      setErroAcao('Informe a descrição (até 200 caracteres).')
-      return
-    }
-    if (!categoria) {
-      setErroAcao('Escolha uma categoria para a despesa.')
-      return
-    }
-    if (!pagoPorId) {
-      setErroAcao('Escolha quem pagou.')
-      return
-    }
     const teraComprovante = Boolean(arquivoEdicaoNovo || selecionada.anexoPath)
-    if (!tipoDocumento) {
-      setErroAcao('Escolha o tipo de documento.')
-      return
-    }
-    if (teraComprovante && tipoDocumento === 'sem_comprovante') {
-      setErroAcao('Escolha Nota ou cupom ou Pix para o comprovante.')
-      return
-    }
-    if (!teraComprovante && tipoDocumento !== 'sem_comprovante') {
-      setErroAcao('Sem comprovante anexado, o tipo deve ser Sem comprovante.')
+    const mapaErros: Partial<Record<CampoDespesaForm, string>> = {}
+    const eValor = erroCampoValor(valor)
+    if (eValor) mapaErros.valor = eValor
+    const eData = erroCampoData(data)
+    if (eData) mapaErros.data = eData
+    const eDesc = erroCampoDescricao(descricao)
+    if (eDesc) mapaErros.descricao = eDesc
+    const eCat = erroCampoCategoria(categoria)
+    if (eCat) mapaErros.categoria = eCat
+    const ePago = erroCampoPagoPor(pagoPorId)
+    if (ePago) mapaErros.pagoPorId = ePago
+    const eTipo = erroCampoTipoDocumento(
+      tipoDocumento,
+      teraComprovante,
+      'Escolha Nota ou cupom ou Pix para o comprovante.',
+      'Sem comprovante anexado, o tipo deve ser Sem comprovante.',
+    )
+    if (eTipo) mapaErros.tipoDocumento = eTipo
+
+    const primeiroInvalido = ORDEM_CAMPOS_DESPESA.find(c => Boolean(mapaErros[c]))
+    if (primeiroInvalido) {
+      setErrosEdicao(mapaErros)
+      setErroAcao(mapaErros[primeiroInvalido]!)
+      document.getElementById(IDS_CAMPOS_EDICAO[primeiroInvalido])?.focus()
       return
     }
 
+    setErrosEdicao({})
+    const valorCentavos = lerReais(valor)!
+    const descricaoLimpa = descricao.trim()
+    const categoriaValida = categoria as Categoria
+    const tipoValido = tipoDocumento as TipoDocumento
+
     salvandoEdicaoRef.current = true
-    setOcupadoAcao(true)
+    setAcaoAtual('salvando')
     try {
       if (!ignorarDuplicidade) {
         const ativas = await listarDespesasAtivas()
         const encontradas = ativas.filter(
           d =>
             d.id !== selecionada.id &&
-            saoParecidas({ valorCentavos, data, categoria, pagoPorId }, d),
+            saoParecidas({ valorCentavos, data, categoria: categoriaValida, pagoPorId }, d),
         )
         if (encontradas.length > 0) {
           setParecidas(encontradas)
@@ -363,8 +406,8 @@ export function Despesas({
         valorCentavos,
         data,
         descricao: descricaoLimpa,
-        categoria,
-        tipoDocumento,
+        categoria: categoriaValida,
+        tipoDocumento: tipoValido,
         anexoPath: anexoFinal,
         reenviar: ehReenvio,
       })
@@ -383,7 +426,7 @@ export function Despesas({
       )
     } finally {
       salvandoEdicaoRef.current = false
-      setOcupadoAcao(false)
+      setAcaoAtual(null)
     }
   }
 
@@ -398,12 +441,16 @@ export function Despesas({
     }
     const motivoLimpo = motivoRecusa.trim()
     if (!motivoLimpo) {
-      setErroAcao('Informe o motivo da recusa.')
+      const msg = 'Informe o motivo da recusa.'
+      setErroAcao(msg)
+      setErroMotivoRecusa(msg)
+      document.getElementById('motivo-recusa-despesa')?.focus()
       return
     }
 
+    setErroMotivoRecusa(null)
     recusandoRef.current = true
-    setOcupadoAcao(true)
+    setAcaoAtual('recusando')
     setErroAcao(null)
     setAvisoConcorrencia(null)
     try {
@@ -419,6 +466,7 @@ export function Despesas({
         )
         setRecusando(false)
         setMotivoRecusa('')
+        setErroMotivoRecusa(null)
         const pedido = ++pedidoListaRef.current
         const lista = await listarDespesas()
         if (pedidoListaRef.current === pedido) {
@@ -431,19 +479,20 @@ export function Despesas({
       )
       setRecusando(false)
       setMotivoRecusa('')
+      setErroMotivoRecusa(null)
     } catch (falha) {
       setErroAcao(
         falha instanceof Error ? falha.message : 'Não foi possível recusar a despesa.',
       )
     } finally {
       recusandoRef.current = false
-      setOcupadoAcao(false)
+      setAcaoAtual(null)
     }
   }
 
   async function confirmarExclusao() {
     if (!selecionada || ocupadoAcao) return
-    setOcupadoAcao(true)
+    setAcaoAtual('excluindo')
     setErroAcao(null)
     try {
       await excluirDespesa(selecionada.id, selecionada.anexoPath)
@@ -454,7 +503,7 @@ export function Despesas({
         falha instanceof Error ? falha.message : 'Não foi possível excluir a despesa.',
       )
     } finally {
-      setOcupadoAcao(false)
+      setAcaoAtual(null)
     }
   }
 
@@ -477,6 +526,7 @@ export function Despesas({
           className="botao botao-primario"
           onClick={() => void carregarLista()}
         >
+          <Icone nome="atualizar" />
           Tentar de novo
         </button>
       </div>
@@ -487,6 +537,7 @@ export function Despesas({
     const ehReenvio = selecionada.autorId === eu.id && selecionada.situacao === 'recusada'
     const teraComprovante = Boolean(arquivoEdicaoNovo || selecionada.anexoPath)
     const avisoData = avisoParaData(data)
+    const salvandoComArquivoNovo = acaoAtual === 'salvando' && arquivoEdicaoNovo !== null
 
     return (
       <section className="cartao" aria-labelledby="titulo-editar-despesa">
@@ -502,12 +553,21 @@ export function Despesas({
               type="text"
               inputMode="decimal"
               value={valor}
+              aria-invalid={errosEdicao.valor ? 'true' : undefined}
+              aria-describedby={juntarDescritores(errosEdicao.valor && 'erro-edicao-valor')}
               onChange={e => {
-                setValor(e.target.value)
+                const novo = e.target.value
+                setValor(novo)
                 setParecidas([])
+                limparErroEdicaoSeCorrigido('valor', erroCampoValor(novo))
               }}
               disabled={ocupadoAcao}
             />
+            {errosEdicao.valor && (
+              <span id="erro-edicao-valor" className="erro-campo">
+                {errosEdicao.valor}
+              </span>
+            )}
           </div>
 
           <div className="campo">
@@ -517,11 +577,17 @@ export function Despesas({
                 id="edicao-data"
                 type="date"
                 className={data ? undefined : 'data-vazia'}
-                aria-describedby={!data ? 'ajuda-edicao-data' : undefined}
+                aria-invalid={errosEdicao.data ? 'true' : undefined}
+                aria-describedby={juntarDescritores(
+                  !data && 'ajuda-edicao-data',
+                  errosEdicao.data && 'erro-edicao-data',
+                )}
                 value={data}
                 onChange={e => {
-                  setData(e.target.value)
+                  const nova = e.target.value
+                  setData(nova)
                   setParecidas([])
+                  limparErroEdicaoSeCorrigido('data', erroCampoData(nova))
                 }}
                 disabled={ocupadoAcao}
               />
@@ -531,6 +597,11 @@ export function Despesas({
                 </span>
               )}
             </div>
+            {errosEdicao.data && (
+              <span id="erro-edicao-data" className="erro-campo">
+                {errosEdicao.data}
+              </span>
+            )}
           </div>
 
           {avisoData && <div className="alerta-aviso">{avisoData}</div>}
@@ -542,9 +613,22 @@ export function Despesas({
               type="text"
               maxLength={200}
               value={descricao}
-              onChange={e => setDescricao(e.target.value)}
+              aria-invalid={errosEdicao.descricao ? 'true' : undefined}
+              aria-describedby={juntarDescritores(
+                errosEdicao.descricao && 'erro-edicao-descricao',
+              )}
+              onChange={e => {
+                const nova = e.target.value
+                setDescricao(nova)
+                limparErroEdicaoSeCorrigido('descricao', erroCampoDescricao(nova))
+              }}
               disabled={ocupadoAcao}
             />
+            {errosEdicao.descricao && (
+              <span id="erro-edicao-descricao" className="erro-campo">
+                {errosEdicao.descricao}
+              </span>
+            )}
           </div>
 
           <div className="campo">
@@ -552,9 +636,15 @@ export function Despesas({
             <select
               id="edicao-categoria"
               value={categoria}
+              aria-invalid={errosEdicao.categoria ? 'true' : undefined}
+              aria-describedby={juntarDescritores(
+                errosEdicao.categoria && 'erro-edicao-categoria',
+              )}
               onChange={e => {
-                setCategoria(e.target.value as Categoria | '')
+                const nova = e.target.value as Categoria | ''
+                setCategoria(nova)
                 setParecidas([])
+                limparErroEdicaoSeCorrigido('categoria', erroCampoCategoria(nova))
               }}
               disabled={ocupadoAcao}
             >
@@ -565,6 +655,11 @@ export function Despesas({
                 </option>
               ))}
             </select>
+            {errosEdicao.categoria && (
+              <span id="erro-edicao-categoria" className="erro-campo">
+                {errosEdicao.categoria}
+              </span>
+            )}
           </div>
 
           <div className="campo">
@@ -572,9 +667,15 @@ export function Despesas({
             <select
               id="edicao-quem-pagou"
               value={pagoPorId}
+              aria-invalid={errosEdicao.pagoPorId ? 'true' : undefined}
+              aria-describedby={juntarDescritores(
+                errosEdicao.pagoPorId && 'erro-edicao-quem-pagou',
+              )}
               onChange={e => {
-                setPagoPorId(e.target.value)
+                const novo = e.target.value
+                setPagoPorId(novo)
                 setParecidas([])
+                limparErroEdicaoSeCorrigido('pagoPorId', erroCampoPagoPor(novo))
               }}
               disabled={ocupadoAcao}
             >
@@ -584,6 +685,11 @@ export function Despesas({
                 </option>
               ))}
             </select>
+            {errosEdicao.pagoPorId && (
+              <span id="erro-edicao-quem-pagou" className="erro-campo">
+                {errosEdicao.pagoPorId}
+              </span>
+            )}
           </div>
 
           <div className="campo">
@@ -592,7 +698,23 @@ export function Despesas({
               <select
                 id="edicao-tipo-documento"
                 value={tipoDocumento}
-                onChange={e => setTipoDocumento(e.target.value as TipoDocumento | '')}
+                aria-invalid={errosEdicao.tipoDocumento ? 'true' : undefined}
+                aria-describedby={juntarDescritores(
+                  errosEdicao.tipoDocumento && 'erro-edicao-tipo-documento',
+                )}
+                onChange={e => {
+                  const novo = e.target.value as TipoDocumento | ''
+                  setTipoDocumento(novo)
+                  limparErroEdicaoSeCorrigido(
+                    'tipoDocumento',
+                    erroCampoTipoDocumento(
+                      novo,
+                      true,
+                      'Escolha Nota ou cupom ou Pix para o comprovante.',
+                      'Sem comprovante anexado, o tipo deve ser Sem comprovante.',
+                    ),
+                  )
+                }}
                 disabled={ocupadoAcao}
               >
                 <option value="">Escolha o tipo de documento</option>
@@ -604,20 +726,32 @@ export function Despesas({
                 id="edicao-tipo-documento"
                 type="text"
                 value="Sem comprovante"
+                aria-invalid={errosEdicao.tipoDocumento ? 'true' : undefined}
+                aria-describedby={juntarDescritores(
+                  errosEdicao.tipoDocumento && 'erro-edicao-tipo-documento',
+                )}
                 disabled
               />
             )}
+            {errosEdicao.tipoDocumento && (
+              <span id="erro-edicao-tipo-documento" className="erro-campo">
+                {errosEdicao.tipoDocumento}
+              </span>
+            )}
           </div>
 
-          <div className="pilha-botoes">
-            <button
-              type="button"
-              className="botao botao-secundario"
-              onClick={() => refTrocaEdicao.current?.click()}
-              disabled={ocupadoAcao}
-            >
-              {teraComprovante ? 'Trocar comprovante' : 'Anexar comprovante'}
-            </button>
+          <div className="pilha">
+            <div className="pilha-botoes">
+              <button
+                type="button"
+                className="botao botao-secundario"
+                onClick={() => refTrocaEdicao.current?.click()}
+                disabled={ocupadoAcao}
+              >
+                <Icone nome="arquivo" />
+                {teraComprovante ? 'Trocar comprovante' : 'Anexar comprovante'}
+              </button>
+            </div>
             <label hidden htmlFor="entrada-comprovante-edicao">
               {teraComprovante ? 'Trocar comprovante' : 'Anexar comprovante'}
             </label>
@@ -642,7 +776,11 @@ export function Despesas({
           )}
 
           {parecidas.length > 0 ? (
-            <div className="alerta-aviso pilha" role="region" aria-label="Aviso de possível duplicidade">
+            <div
+              className="alerta-aviso pilha"
+              role="region"
+              aria-label="Aviso de possível duplicidade"
+            >
               <div>Já existe despesa parecida lançada. Confira antes de confirmar:</div>
               {parecidas.map(item => (
                 <div key={item.id} className="item-parecida">
@@ -653,27 +791,32 @@ export function Despesas({
                   <span>Lançado por: {mapaNomes.get(item.autorId) ?? 'Outra pessoa'}</span>
                 </div>
               ))}
-              <button
-                type="button"
-                className="botao botao-primario"
-                onClick={() => void salvarEdicao(true)}
-                disabled={ocupadoAcao}
-              >
-                {ocupadoAcao ? 'Salvando...' : 'Enviar mesmo assim'}
-              </button>
-              <button
-                type="button"
-                className="botao botao-secundario"
-                onClick={() => setParecidas([])}
-                disabled={ocupadoAcao}
-              >
-                Voltar
-              </button>
+              <div className="pilha-botoes">
+                <button
+                  type="button"
+                  className="botao botao-primario"
+                  onClick={() => void salvarEdicao(true)}
+                  disabled={ocupadoAcao}
+                >
+                  {salvandoComArquivoNovo ? <Carregando /> : <Icone nome="salvar" />}
+                  {acaoAtual === 'salvando' ? 'Salvando...' : 'Enviar mesmo assim'}
+                </button>
+                <button
+                  type="button"
+                  className="botao botao-secundario"
+                  onClick={() => setParecidas([])}
+                  disabled={ocupadoAcao}
+                >
+                  <Icone nome="voltar" />
+                  Voltar
+                </button>
+              </div>
             </div>
           ) : (
             <div className="pilha-botoes">
               <button type="submit" className="botao botao-primario" disabled={ocupadoAcao}>
-                {ocupadoAcao ? 'Salvando...' : ehReenvio ? 'Reenviar' : 'Salvar'}
+                {salvandoComArquivoNovo ? <Carregando /> : <Icone nome="salvar" />}
+                {acaoAtual === 'salvando' ? 'Salvando...' : ehReenvio ? 'Reenviar' : 'Salvar'}
               </button>
               <button
                 type="button"
@@ -681,11 +824,13 @@ export function Despesas({
                 onClick={() => {
                   setEditando(false)
                   setArquivoEdicaoNovo(null)
+                  setErrosEdicao({})
                   setErroAcao(null)
                   setParecidas([])
                 }}
                 disabled={ocupadoAcao}
               >
+                <Icone nome="fechar" />
                 Cancelar
               </button>
             </div>
@@ -700,19 +845,23 @@ export function Despesas({
     const podeModificar = eu.admin || (ehAutor && selecionada.situacao !== 'aprovada')
     const rotuloBotaoEditar =
       ehAutor && selecionada.situacao === 'recusada' ? 'Corrigir e reenviar' : 'Editar'
+    const mostrandoGrupoPrincipal = podeModificar && !confirmandoExclusao && !recusando
 
     return (
       <section className="cartao" aria-labelledby="titulo-detalhe-despesa">
         <div className="pilha">
           {!larga && (
-            <button
-              type="button"
-              className="botao botao-secundario"
-              onClick={voltarParaLista}
-              disabled={ocupadoAcao}
-            >
-              Voltar para lista
-            </button>
+            <div className="pilha-botoes">
+              <button
+                type="button"
+                className="botao botao-secundario"
+                onClick={voltarParaLista}
+                disabled={ocupadoAcao}
+              >
+                <Icone nome="voltar" />
+                Voltar para lista
+              </button>
+            </div>
           )}
 
           <div className="item-linha-topo">
@@ -770,15 +919,18 @@ export function Despesas({
             </div>
           </div>
 
-          {podeVerComprovante && selecionada.anexoPath && (
-            <button
-              type="button"
-              className="botao botao-secundario"
-              onClick={() => abrirComprovante(selecionada.anexoPath!)}
-              disabled={ocupadoAcao}
-            >
-              Ver comprovante
-            </button>
+          {!mostrandoGrupoPrincipal && podeVerComprovante && selecionada.anexoPath && (
+            <div className="pilha-botoes">
+              <button
+                type="button"
+                className="botao botao-secundario"
+                onClick={() => abrirComprovante(selecionada.anexoPath!)}
+                disabled={ocupadoAcao}
+              >
+                <Icone nome="olho" />
+                Ver comprovante
+              </button>
+            </div>
           )}
 
           {erroAcao && (
@@ -787,27 +939,73 @@ export function Despesas({
             </div>
           )}
 
-          {podeModificar && !confirmandoExclusao && !recusando && (
-            <div className="pilha-botoes">
-              <button
-                type="button"
-                className="botao botao-primario"
-                onClick={() => iniciarEdicao(selecionada)}
-                disabled={ocupadoAcao}
-              >
-                {rotuloBotaoEditar}
-              </button>
+          {mostrandoGrupoPrincipal && (
+            <>
+              <div className="pilha-botoes">
+                {podeVerComprovante && selecionada.anexoPath && (
+                  <button
+                    type="button"
+                    className="botao botao-secundario"
+                    onClick={() => abrirComprovante(selecionada.anexoPath!)}
+                    disabled={ocupadoAcao}
+                  >
+                    <Icone nome="olho" />
+                    Ver comprovante
+                  </button>
+                )}
 
-              {selecionada.anexoPath && (
-                <>
+                <button
+                  type="button"
+                  className="botao botao-primario"
+                  onClick={() => iniciarEdicao(selecionada)}
+                  disabled={ocupadoAcao}
+                >
+                  <Icone nome="digitar" />
+                  {rotuloBotaoEditar}
+                </button>
+
+                {selecionada.anexoPath && (
                   <button
                     type="button"
                     className="botao botao-secundario"
                     onClick={() => refTrocaDireta.current?.click()}
                     disabled={ocupadoAcao}
                   >
-                    {ocupadoAcao ? 'Trocando comprovante...' : 'Trocar comprovante'}
+                    {acaoAtual === 'trocando' ? <Carregando /> : <Icone nome="arquivo" />}
+                    {acaoAtual === 'trocando' ? 'Trocando comprovante...' : 'Trocar comprovante'}
                   </button>
+                )}
+
+                {eu.admin && selecionada.situacao === 'aprovada' && (
+                  <button
+                    type="button"
+                    className="botao botao-perigo"
+                    onClick={() => {
+                      setErroAcao(null)
+                      setErroMotivoRecusa(null)
+                      setAvisoConcorrencia(null)
+                      setRecusando(true)
+                    }}
+                    disabled={ocupadoAcao}
+                  >
+                    <Icone nome="recusar" />
+                    Recusar
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="botao botao-perigo"
+                  onClick={() => setConfirmandoExclusao(true)}
+                  disabled={ocupadoAcao}
+                >
+                  <Icone nome="excluir" />
+                  Excluir
+                </button>
+              </div>
+
+              {selecionada.anexoPath && (
+                <>
                   <label hidden htmlFor="entrada-trocar-comprovante">
                     Trocar comprovante
                   </label>
@@ -823,31 +1021,7 @@ export function Despesas({
                   />
                 </>
               )}
-
-              {eu.admin && selecionada.situacao === 'aprovada' && (
-                <button
-                  type="button"
-                  className="botao botao-perigo"
-                  onClick={() => {
-                    setErroAcao(null)
-                    setAvisoConcorrencia(null)
-                    setRecusando(true)
-                  }}
-                  disabled={ocupadoAcao}
-                >
-                  Recusar
-                </button>
-              )}
-
-              <button
-                type="button"
-                className="botao botao-perigo"
-                onClick={() => setConfirmandoExclusao(true)}
-                disabled={ocupadoAcao}
-              >
-                Excluir
-              </button>
-            </div>
+            </>
           )}
 
           {eu.admin && selecionada.situacao === 'aprovada' && recusando && (
@@ -858,9 +1032,22 @@ export function Despesas({
                   id="motivo-recusa-despesa"
                   rows={2}
                   value={motivoRecusa}
-                  onChange={e => setMotivoRecusa(e.target.value)}
+                  aria-invalid={erroMotivoRecusa ? 'true' : undefined}
+                  aria-describedby={erroMotivoRecusa ? 'erro-motivo-recusa-despesa' : undefined}
+                  onChange={e => {
+                    const novo = e.target.value
+                    setMotivoRecusa(novo)
+                    if (novo.trim()) {
+                      setErroMotivoRecusa(null)
+                    }
+                  }}
                   disabled={ocupadoAcao}
                 />
+                {erroMotivoRecusa && (
+                  <span id="erro-motivo-recusa-despesa" className="erro-campo">
+                    {erroMotivoRecusa}
+                  </span>
+                )}
               </div>
               <div className="pilha-botoes">
                 <button
@@ -869,17 +1056,20 @@ export function Despesas({
                   onClick={() => void confirmarRecusaAprovada()}
                   disabled={ocupadoAcao}
                 >
-                  {ocupadoAcao ? 'Recusando...' : 'Confirmar recusa'}
+                  <Icone nome="recusar" />
+                  {acaoAtual === 'recusando' ? 'Recusando...' : 'Confirmar recusa'}
                 </button>
                 <button
                   type="button"
                   className="botao botao-secundario"
                   onClick={() => {
                     setRecusando(false)
+                    setErroMotivoRecusa(null)
                     setErroAcao(null)
                   }}
                   disabled={ocupadoAcao}
                 >
+                  <Icone nome="fechar" />
                   Cancelar
                 </button>
               </div>
@@ -889,22 +1079,26 @@ export function Despesas({
           {podeModificar && confirmandoExclusao && (
             <div className="alerta-erro pilha" role="region" aria-label="Confirmar exclusão">
               <div>Tem certeza que deseja excluir esta despesa e o comprovante dela?</div>
-              <button
-                type="button"
-                className="botao botao-perigo"
-                onClick={() => void confirmarExclusao()}
-                disabled={ocupadoAcao}
-              >
-                {ocupadoAcao ? 'Excluindo...' : 'Confirmar exclusão'}
-              </button>
-              <button
-                type="button"
-                className="botao botao-secundario"
-                onClick={() => setConfirmandoExclusao(false)}
-                disabled={ocupadoAcao}
-              >
-                Cancelar
-              </button>
+              <div className="pilha-botoes">
+                <button
+                  type="button"
+                  className="botao botao-perigo"
+                  onClick={() => void confirmarExclusao()}
+                  disabled={ocupadoAcao}
+                >
+                  <Icone nome="excluir" />
+                  {acaoAtual === 'excluindo' ? 'Excluindo...' : 'Confirmar exclusão'}
+                </button>
+                <button
+                  type="button"
+                  className="botao botao-secundario"
+                  onClick={() => setConfirmandoExclusao(false)}
+                  disabled={ocupadoAcao}
+                >
+                  <Icone nome="fechar" />
+                  Cancelar
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -912,11 +1106,11 @@ export function Despesas({
     )
   }
 
-  const opcoesFiltro: { valor: Filtro; rotulo: string }[] = [
-    { valor: 'todas', rotulo: 'Todas' },
-    { valor: 'pendente', rotulo: 'Pendentes' },
-    { valor: 'aprovada', rotulo: 'Aprovadas' },
-    { valor: 'recusada', rotulo: 'Recusadas' },
+  const opcoesFiltro: { valor: Filtro; rotulo: string; icone: NomeIcone }[] = [
+    { valor: 'todas', rotulo: 'Todas', icone: 'despesas' },
+    { valor: 'pendente', rotulo: 'Pendentes', icone: 'pendente' },
+    { valor: 'aprovada', rotulo: 'Aprovadas', icone: 'aprovar' },
+    { valor: 'recusada', rotulo: 'Recusadas', icone: 'recusar' },
   ]
 
   const dialogoComprovante = caminhoComprovante && (
@@ -961,7 +1155,8 @@ export function Despesas({
             aria-pressed={filtro === opcao.valor}
             onClick={() => setFiltro(opcao.valor)}
           >
-            {opcao.rotulo}
+            <Icone nome={opcao.icone} />
+            <span>{opcao.rotulo}</span>
           </button>
         ))}
       </div>
@@ -982,19 +1177,25 @@ export function Despesas({
               disabled={Boolean(selecionada) && listaTravada}
               onClick={() => abrirDetalhe(d)}
             >
-              <div className="item-linha-topo">
-                <span className="item-descricao">{d.descricao}</span>
-                <span className="item-valor">{formatarReais(d.valorCentavos)}</span>
-              </div>
-              <div className="item-linha-rodape">
-                <span>
-                  {formatarData(d.data)} · {ROTULO_CATEGORIA[d.categoria]} ·{' '}
-                  {mapaNomes.get(d.pagoPorId) ?? 'Desconhecido'}
+              <div className="item-linha-meta" data-linha="1">
+                <span>{formatarData(d.data)}</span>
+                <span aria-hidden="true">·</span>
+                <span className="item-categoria">
+                  <Icone nome={d.categoria} />
+                  <span>{ROTULO_CATEGORIA[d.categoria]}</span>
                 </span>
+                <span aria-hidden="true">·</span>
+                <span>{mapaNomes.get(d.pagoPorId) ?? 'Desconhecido'}</span>
+              </div>
+              <div className="item-linha-valor" data-linha="2">
+                <span className="item-valor">{formatarReais(d.valorCentavos)}</span>
                 <span className={`selo-situacao selo-${d.situacao}`}>
                   <span aria-hidden="true">{iconeSituacao(d.situacao)}</span>
                   <span>{ROTULO_SITUACAO[d.situacao]}</span>
                 </span>
+              </div>
+              <div className="item-descricao" data-linha="3">
+                {d.descricao}
               </div>
             </button>
           ))}

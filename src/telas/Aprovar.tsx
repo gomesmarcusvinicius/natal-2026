@@ -36,6 +36,7 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
 
   const [recusandoId, setRecusandoId] = useState<string | null>(null)
   const [motivosPorId, setMotivosPorId] = useState<Record<string, string>>({})
+  const [errosMotivoPorId, setErrosMotivoPorId] = useState<Record<string, string>>({})
   const [decidindoId, setDecidindoId] = useState<string | null>(null)
   const [caminhoComprovante, setCaminhoComprovante] = useState<string | null>(null)
   const [erroCard, setErroCard] = useState<{ id: string; mensagem: string } | null>(null)
@@ -76,7 +77,9 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
         if (pedidoRef.current !== pedido) return
         if (mostrarCarregando) {
           setErroLista(
-            falha instanceof Error ? falha.message : 'Não foi possível carregar as despesas pendentes.',
+            falha instanceof Error
+              ? falha.message
+              : 'Não foi possível carregar as despesas pendentes.',
           )
         }
       } finally {
@@ -117,6 +120,15 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
 
   if (!eu.admin) return null
 
+  function limparErroMotivo(id: string) {
+    setErrosMotivoPorId(atual => {
+      if (!atual[id]) return atual
+      const copia = { ...atual }
+      delete copia[id]
+      return copia
+    })
+  }
+
   function verComprovante(d: Despesa) {
     if (!d.anexoPath || decidindoRef.current) return
     setErroCard(null)
@@ -136,6 +148,7 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
           'Esta despesa mudou (foi alterada ou removida) enquanto você analisava. Confira a fila atualizada.',
         )
         setRecusandoId(atual => (atual === d.id ? null : atual))
+        limparErroMotivo(d.id)
         await carregarFila(false)
         return
       }
@@ -145,6 +158,7 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
         return novaLista
       })
       setRecusandoId(atual => (atual === d.id ? null : atual))
+      limparErroMotivo(d.id)
     } catch (falha) {
       setErroCard({
         id: d.id,
@@ -159,11 +173,16 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
   async function decidirRecusa(d: Despesa) {
     if (decidindoRef.current) return
     const motivo = (motivosPorId[d.id] ?? '').trim()
+    const idCampoMotivo = `motivo-recusa-${d.id}`
     if (!motivo) {
-      setErroCard({ id: d.id, mensagem: 'Informe o motivo da recusa.' })
+      const msg = 'Informe o motivo da recusa.'
+      setErroCard({ id: d.id, mensagem: msg })
+      setErrosMotivoPorId(atual => ({ ...atual, [d.id]: msg }))
+      document.getElementById(idCampoMotivo)?.focus()
       return
     }
 
+    limparErroMotivo(d.id)
     decidindoRef.current = true
     setDecidindoId(d.id)
     setErroCard(null)
@@ -252,6 +271,8 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
             const estaRecusando = recusandoId === d.id
             const motivoTexto = motivosPorId[d.id] ?? ''
             const idCampoMotivo = `motivo-recusa-${d.id}`
+            const idErroMotivo = `erro-${idCampoMotivo}`
+            const erroMotivo = errosMotivoPorId[d.id]
 
             return (
               <article
@@ -345,6 +366,7 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
                       className="botao botao-perigo"
                       onClick={() => {
                         setErroCard(null)
+                        limparErroMotivo(d.id)
                         setRecusandoId(d.id)
                       }}
                       disabled={travado}
@@ -360,11 +382,22 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
                         id={idCampoMotivo}
                         rows={2}
                         value={motivoTexto}
-                        onChange={e =>
-                          setMotivosPorId(atual => ({ ...atual, [d.id]: e.target.value }))
-                        }
+                        aria-invalid={erroMotivo ? 'true' : undefined}
+                        aria-describedby={erroMotivo ? idErroMotivo : undefined}
+                        onChange={e => {
+                          const novo = e.target.value
+                          setMotivosPorId(atual => ({ ...atual, [d.id]: novo }))
+                          if (novo.trim()) {
+                            limparErroMotivo(d.id)
+                          }
+                        }}
                         disabled={travado}
                       />
+                      {erroMotivo && (
+                        <span id={idErroMotivo} className="erro-campo">
+                          {erroMotivo}
+                        </span>
+                      )}
                     </div>
                     <div className="pilha-botoes">
                       <button
@@ -381,6 +414,7 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
                         onClick={() => {
                           setRecusandoId(null)
                           setErroCard(null)
+                          limparErroMotivo(d.id)
                         }}
                         disabled={travado}
                       >

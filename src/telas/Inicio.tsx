@@ -1,9 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { calcularAluguel, ratearDespesas } from '../aluguel.ts'
 import { ROTULO_SITUACAO, salvarAluguelTotal, type Pessoa } from '../dados.ts'
 import { useDadosCasa } from '../dadosCasa.ts'
 import { formatarData, formatarReais, lerReais } from '../formato.ts'
 import { Icone } from '../Icone.tsx'
-import { calcularRateio } from '../rateio.ts'
 import type { AcoesLancar } from './Lancar.tsx'
 
 type Props = {
@@ -20,6 +20,8 @@ const ACOES = [
   { acao: 'escolherArquivo', rotulo: 'Escolher arquivo', icone: 'arquivo' },
   { acao: 'digitar', rotulo: 'Digitar', icone: 'digitar' },
 ] as const
+
+const DURACAO_BARRA_MS = 900
 
 export function Inicio({
   eu,
@@ -38,8 +40,70 @@ export function Inicio({
   const [textoAluguel, setTextoAluguel] = useState('')
   const [salvandoAluguel, setSalvandoAluguel] = useState(false)
   const [erroAluguel, setErroAluguel] = useState<string | null>(null)
+  const [valorBarra, setValorBarra] = useState(0)
 
   const salvandoAluguelRef = useRef(false)
+  const jaAnimouRef = useRef(false)
+  const animandoRef = useRef(false)
+  const alvoBarraRef = useRef(0)
+  const rafRef = useRef(0)
+
+  useEffect(() => {
+    return () => {
+      animandoRef.current = false
+      if (rafRef.current) {
+        window.cancelAnimationFrame(rafRef.current)
+      }
+    }
+  }, [])
+
+  const aluguelTotal = dados?.aluguelTotalCentavos ?? null
+  const aluguelPago = dados
+    ? dados.despesas
+        .filter(d => d.situacao === 'aprovada' && d.categoria === 'aluguel')
+        .reduce((soma, d) => soma + d.valorCentavos, 0)
+    : 0
+  const alvoBarra = aluguelTotal !== null ? Math.min(aluguelPago, aluguelTotal) : null
+
+  useEffect(() => {
+    if (alvoBarra === null) return
+    alvoBarraRef.current = alvoBarra
+
+    const reduzirMovimento =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (!jaAnimouRef.current) {
+      jaAnimouRef.current = true
+      if (reduzirMovimento || alvoBarra <= 0) {
+        setValorBarra(alvoBarra)
+        return
+      }
+      animandoRef.current = true
+      setValorBarra(0)
+      let inicio: number | null = null
+      const passo = (agora: number) => {
+        if (inicio === null) inicio = agora
+        const t = Math.min(1, (agora - inicio) / DURACAO_BARRA_MS)
+        const destino = alvoBarraRef.current
+        if (t >= 1) {
+          animandoRef.current = false
+          setValorBarra(destino)
+          return
+        }
+        const suavizado = 1 - (1 - t) ** 3
+        setValorBarra(Math.round(destino * suavizado))
+        rafRef.current = window.requestAnimationFrame(passo)
+      }
+      rafRef.current = window.requestAnimationFrame(passo)
+      return
+    }
+
+    if (!animandoRef.current) {
+      setValorBarra(alvoBarra)
+    }
+  }, [alvoBarra])
 
   function abrirEdicaoAluguel() {
     setErroAluguel(null)
@@ -107,24 +171,32 @@ export function Inicio({
   const pendentes = dados.despesas.filter(d => d.situacao === 'pendente')
   const totalAprovadoCentavos = aprovadas.reduce((soma, d) => soma + d.valorCentavos, 0)
   const totalPendenteCentavos = pendentes.reduce((soma, d) => soma + d.valorCentavos, 0)
-  const aluguelPagoCentavos = aprovadas
-    .filter(d => d.categoria === 'aluguel')
-    .reduce((soma, d) => soma + d.valorCentavos, 0)
+  const aluguelPagoCentavos = aluguelPago
 
-  const rateio = calcularRateio(
+  const rateio = ratearDespesas(dados.familias, dados.pessoas, dados.despesas)
+  const aluguel = calcularAluguel(
+    dados.aluguelTotalCentavos,
     dados.familias,
     dados.pessoas,
-    aprovadas.map(d => ({
-      autorId: d.autorId,
-      pessoaId: d.pagoPorId,
-      valorCentavos: d.valorCentavos,
-    })),
+    dados.despesas,
   )
 
   const euAtual = dados.pessoas.find(p => p.id === eu.id) ?? eu
   const minhaFamilia = dados.familias.find(f => f.id === euAtual.familiaId)
   const resumoMinhaFamilia =
     rateio?.familias.find(f => f.familiaId === euAtual.familiaId) ?? null
+  const aluguelMinhaFamilia = aluguel
+    ? (aluguel.familias.find(f => f.familiaId === euAtual.familiaId) ?? {
+        familiaId: euAtual.familiaId,
+        pagantes: 0,
+        devidoCentavos: 0,
+        pagoCentavos: 0,
+        pendenteCentavos: 0,
+        faltaCentavos: 0,
+        excedenteCentavos: 0,
+        quitou: true,
+      })
+    : null
 
   const nomes = new Map(dados.pessoas.map(p => [p.id, p.nome]))
   const saldo = resumoMinhaFamilia?.saldoCentavos ?? 0
@@ -137,7 +209,7 @@ export function Inicio({
 
       <div className="pilha">
         <div className="cartao-destaque" data-testid="painel-minha-familia">
-          <Icone nome="estrela" />
+          <Icone nome="arvore" />
           <h3>{minhaFamilia ? `Minha família: ${minhaFamilia.nome}` : 'Minha família'}</h3>
           {rateio === null ? (
             <p>Não há pagantes cadastrados para calcular a divisão.</p>
@@ -158,6 +230,7 @@ export function Inicio({
                 <br />
                 Pago pela família: {formatarReais(resumoMinhaFamilia.pagoCentavos)}
               </p>
+              <p>Saldo das despesas no rateio, sem o aluguel.</p>
             </>
           ) : null}
         </div>
@@ -190,7 +263,7 @@ export function Inicio({
           <div className="grade-detalhe">
             <progress
               aria-label="Aluguel pago"
-              value={Math.min(aluguelPagoCentavos, dados.aluguelTotalCentavos)}
+              value={valorBarra}
               max={dados.aluguelTotalCentavos}
             />
             <div className="linha-detalhe">
@@ -205,6 +278,20 @@ export function Inicio({
                 {formatarReais(Math.max(0, dados.aluguelTotalCentavos - aluguelPagoCentavos))}
               </span>
             </div>
+            {aluguelMinhaFamilia && (
+              <div className="linha-detalhe" data-testid="aluguel-minha-familia">
+                <span className="rotulo-detalhe">
+                  {minhaFamilia ? `Minha família (${minhaFamilia.nome})` : 'Minha família'}
+                </span>
+                <span className="valor-detalhe">
+                  Devido {formatarReais(aluguelMinhaFamilia.devidoCentavos)} · Pago{' '}
+                  {formatarReais(aluguelMinhaFamilia.pagoCentavos)} ·{' '}
+                  {aluguelMinhaFamilia.quitou
+                    ? 'Quitou'
+                    : `Falta ${formatarReais(aluguelMinhaFamilia.faltaCentavos)}`}
+                </span>
+              </div>
+            )}
           </div>
         )}
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { preverTotal, resumirGastos, resumirPessoa } from '../../src/painel'
+import { preencherDias, preverTotal, resumirGastos, resumirPessoa } from '../../src/painel'
 import { calcularRateio } from '../../src/rateio'
 
 const d = (valorCentavos: number, data: string, extra: object = {}) => ({
@@ -20,6 +20,30 @@ test('resume situações, categorias e dias; recusadas não são gasto e aluguel
   expect(r.maiorDia).toBe('2026-12-24')
   expect(resumirGastos([]).maiorDia).toBeNull()
   expect(resumirGastos([d(5, '2026-12-25'), d(5, '2026-12-24')]).maiorDia).toBe('2026-12-24')
+})
+
+test('incluir aluguel altera apenas os dias e o maior dia', () => {
+  const lista = [d(200, '2026-04-30'), d(400, '2026-05-01', { categoria: 'aluguel' })]
+  expect(resumirGastos(lista, true)).toEqual({
+    ...resumirGastos(lista), dias: [['2026-04-30', 200], ['2026-05-01', 400]], maiorDia: '2026-05-01',
+  })
+})
+
+test('preenche dias sem gastos na virada do mês em ano bissexto', () => {
+  expect(preencherDias([])).toEqual([])
+  expect(preencherDias([['2028-02-28', 120], ['2028-03-02', 80]])).toEqual([
+    ['2028-02-28', 120], ['2028-02-29', 0], ['2028-03-01', 0], ['2028-03-02', 80],
+  ])
+})
+
+test('inclui aluguel no total pago e o exclui do parcial', () => {
+  const rateio = calcularRateio([{ id: 'F', nome: 'F' }], [
+    { id: 'a', familiaId: 'F', pagante: true, participaDasProprias: false },
+  ], [{ autorId: 'a', pessoaId: 'a', valorCentavos: 250 }])
+  expect(resumirPessoa('a', [
+    d(250, '2026-04-01'), d(800, '2026-04-01', { categoria: 'aluguel' }),
+    d(90, '2026-04-01', { situacao: 'pendente' }),
+  ], rateio)).toMatchObject({ pagoCentavos: 1050, rateavelPagoCentavos: 250, parcialCentavos: 0 })
 })
 
 const gastos = [

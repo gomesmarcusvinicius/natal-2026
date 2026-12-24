@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { listarFamilias, type Pessoa } from '../dados.ts'
+import { SeletorTema } from '../tema.ts'
 
 function iniciais(nome: string): string {
   const partes = nome.trim().split(/\s+/)
@@ -44,6 +45,7 @@ export function Perfil({ eu, aoSair }: { eu: Pessoa; aoSair: () => void }) {
       </h2>
       {familia && <p className="nota-simples">{familia}</p>}
       {eu.admin && <p className="nota-simples">Administração da casa</p>}
+      <SeletorTema />
       <button type="button" className="botao botao-secundario" onClick={aoSair}>
         Sair
       </button>
