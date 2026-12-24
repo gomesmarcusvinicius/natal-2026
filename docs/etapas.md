@@ -109,3 +109,9 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - Início: aluguel da minha família em forma de subtração, com "Falta pagar", "Quitou" ou "Quitou, pago a mais".
 - Botão Enviar: x vermelho enquanto houver campo com erro; check verde só depois que a despesa foi gravada, por 0,9 segundo antes de abrir Despesas.
 - Testes: 232 de 232 (157 + 75).
+
+## Tarefa 5i: mudar o código de acesso no Perfil
+- Cada pessoa muda o próprio código em Perfil. O app confere o código atual antes de trocar. Regra: 8 a 32 letras e números misturados, sem o nome da pessoa. Maiúsculas e espaços não fazem diferença, como na entrada.
+- Quem não mudar continua com o código recebido.
+- Testes: 244 de 244 (167 + 77).
+- **Fragilidades conhecidas:** a troca foi testada só no simulador, não com uma conta real. Quem esquecer o código novo depende do administrador do Supabase; o arquivo de códigos do dono deixa de valer para quem mudar.

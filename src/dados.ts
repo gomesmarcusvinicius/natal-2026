@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { emailDoUsuario, normalizarUsuario } from './usuario.ts'
+import { emailDoUsuario, normalizarCodigo, normalizarUsuario } from './usuario.ts'
 
 export type Situacao = 'pendente' | 'aprovada' | 'recusada'
 export type Categoria =
@@ -182,7 +182,7 @@ export function aoMudarSessao(ouvinte: (sessao: Sessao | null) => void): () => v
 
 export async function entrarComCodigo(usuario: string, codigo: string): Promise<Sessao> {
   const usuarioLimpo = normalizarUsuario(usuario)
-  const codigoLimpo = codigo.replace(/\s+/g, '').toUpperCase()
+  const codigoLimpo = normalizarCodigo(codigo)
   if (!usuarioLimpo || !codigoLimpo) {
     throw new Error('Informe o usuário e o código.')
   }
@@ -201,6 +201,33 @@ export async function entrarComCodigo(usuario: string, codigo: string): Promise<
     throw new Error('Usuário ou código incorreto.')
   }
   return { authId: data.user.id }
+}
+
+/** Confere o código atual antes de trocar: um aparelho esquecido aberto não basta para mudar o acesso. */
+export async function trocarCodigo(atual: string, novo: string): Promise<void> {
+  const semConexao = 'Não foi possível conectar. Tente novamente.'
+  const { data } = await supabase.auth.getSession()
+  const email = data.session?.user.email
+  if (!email) throw new Error('Entre novamente para mudar o código.')
+
+  const conferencia = await supabase.auth.signInWithPassword({
+    email,
+    password: normalizarCodigo(atual),
+  })
+  if (conferencia.error) {
+    if (conferencia.error.status === 429) {
+      throw new Error('Muitas tentativas. Espere alguns minutos e tente de novo.')
+    }
+    throw new Error(
+      conferencia.error.code === 'invalid_credentials' ? 'Código atual incorreto.' : semConexao,
+    )
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: normalizarCodigo(novo) })
+  if (!error) return
+  if (error.code === 'same_password') throw new Error('O novo código é igual ao atual.')
+  if (error.code === 'weak_password') throw new Error('Código fácil de adivinhar. Escolha outro.')
+  throw new Error(error.status ? 'Não foi possível mudar o código. Tente novamente.' : semConexao)
 }
 
 export async function sairDaConta(): Promise<void> {

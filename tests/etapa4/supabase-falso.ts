@@ -77,6 +77,8 @@ const cabecalhosCors: Record<string, string> = {
   'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
   'access-control-allow-headers': '*',
   'access-control-expose-headers': '*',
+  // Sem este cabeçalho o cliente não lê o código do erro, como no servidor real.
+  'x-supabase-api-version': '2024-01-01',
 }
 
 export type ArquivoArmazenado = {
@@ -138,6 +140,7 @@ export async function instalarSupabaseFalso(page: Page) {
     falharLoginRede: false,
     pessoasComDesenho: [] as string[],
     falharImagemDesenho: false,
+    falharTrocaCodigo: false,
     falharListarPessoas: false,
     falharListarFamilias: false,
     falharListarDespesas: false,
@@ -296,6 +299,15 @@ export async function instalarSupabaseFalso(page: Page) {
     if (url.pathname === '/auth/v1/user') {
       const auth = autenticar(route)
       if (!auth) return responderJson(route, 401, { message: 'Sem sessão' })
+      if (metodo === 'PUT') {
+        if (estado.falharTrocaCodigo) return route.abort('failed')
+        const { password } = JSON.parse(req.postData() ?? '{}') as { password: string }
+        const conta = [...contasPorEmail.values()].find(c => c.authId === auth.authId)!
+        if (conta.codigo === password) {
+          return responderJson(route, 422, { code: 'same_password', message: 'New password should be different from the old password.' })
+        }
+        conta.codigo = password
+      }
       return responderJson(route, 200, { id: auth.authId, aud: 'authenticated', role: 'authenticated' })
     }
 

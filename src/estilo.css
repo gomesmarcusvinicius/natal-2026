@@ -542,6 +542,16 @@ p {
   transition: width 0.35s ease, height 0.35s ease, font-size 0.35s ease;
 }
 
+.form-codigo {
+  width: 100%;
+  text-align: left;
+}
+
+.codigo-mudou {
+  font-weight: 600;
+  color: var(--destaque-texto);
+}
+
 .campo-codigo {
   text-transform: uppercase;
 }
