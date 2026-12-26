@@ -243,3 +243,29 @@ it('o banco recusa pagante que também participa só das próprias', async () =>
   await expect(sql(`update pessoas set participa_das_proprias=true where id='${id(11)}'`))
     .rejects.toMatchObject({ code: '23514' })
 })
+
+const item = (extra = {}) => ({ nome:'Pão', quantidade:2, unidade:'un', unitarioCentavos:250, totalCentavos:500,
+  categoria:'alimentacao', ...extra })
+const comItens = (itens: unknown) => editar(`itens='${JSON.stringify(itens)}'`)
+it('itens fecham com o valor e editar devolve para aprovação', async () => {
+  await inserir()
+  await entrar(2)
+  await editar(aprovar)
+  await editar(recusa)
+  await entrar(1)
+  expect(await comItens([item({totalCentavos:300}), item({totalCentavos:200,categoria:'higiene'})]))
+    .toMatchObject([{situacao:'pendente',valor_centavos:500}])
+  await expect(editar('valor_centavos=501')).rejects.toMatchObject({code:'23514'})
+})
+it('aluguel não tem itens', async () => {
+  await inserir()
+  await comItens([item()])
+  await expect(editar("categoria='aluguel'")).rejects.toMatchObject({code:'23514'})
+})
+it.each([[[]], [{}], [[item({totalCentavos:499})]], [[item({nome:' '})]], [[item({quantidade:0})]],
+  [[item({categoria:'aluguel'})]], [[item({categoria:null})]], [[item({unidade:'x'})]],
+  [[item({totalCentavos:600}), item({totalCentavos:-100})]], [[{nome:'Pão'}]], [['Pão']]])(
+  'rejeita itens inválidos (caso %#)', async itens => {
+    await inserir()
+    await expect(comItens(itens)).rejects.toThrow()
+  })

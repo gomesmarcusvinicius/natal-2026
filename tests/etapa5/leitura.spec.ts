@@ -79,10 +79,10 @@ test('aluguel do mesmo valor: não avisa com pagadores diferentes, avisa com o m
   const aviso = page.getByRole('region', { name: 'Aviso de possível duplicidade' })
 
   await page.getByRole('button', { name: 'Digitar sem comprovante' }).click()
+  await page.getByLabel('Tipo de gasto').selectOption('aluguel')
   await page.getByLabel('Valor').fill('41,00')
   await page.getByLabel('Data').fill('2026-12-15')
   await page.getByLabel('Descrição').fill('Parcela Bia')
-  await page.getByLabel('Categoria').selectOption('aluguel')
   await page.getByLabel('Quem pagou').selectOption(IDS.pessoaDuda)
   await page.getByRole('button', { name: 'Enviar', exact: true }).click()
   await expect(aviso).toBeVisible()

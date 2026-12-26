@@ -5,7 +5,6 @@ import {
   listarDespesas,
   listarPessoas,
   recusarDespesa,
-  ROTULO_CATEGORIA,
   ROTULO_SITUACAO,
   ROTULO_TIPO_DOCUMENTO,
   type Despesa,
@@ -14,6 +13,8 @@ import {
 import { saoParecidas } from '../duplicidade.ts'
 import { formatarData, formatarReais } from '../formato.ts'
 import { AvisoDesatualizado } from '../Icone.tsx'
+import { ItensDaNota } from '../EditorItens.tsx'
+import { rotuloCategorias } from '../itens.ts'
 import { Comprovante } from './Comprovante.tsx'
 
 type Props = {
@@ -301,7 +302,7 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
                   </div>
                   <div className="linha-detalhe">
                     <span className="rotulo-detalhe">Categoria</span>
-                    <span className="valor-detalhe">{ROTULO_CATEGORIA[d.categoria]}</span>
+                    <span className="valor-detalhe">{rotuloCategorias(d)}</span>
                   </div>
                   <div className="linha-detalhe">
                     <span className="rotulo-detalhe">Tipo de documento</span>
@@ -322,6 +323,8 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
                     </span>
                   </div>
                 </div>
+
+                {d.itens && <ItensDaNota itens={d.itens} />}
 
                 {parecidas.length > 0 && (
                   <div className="alerta-aviso pilha">

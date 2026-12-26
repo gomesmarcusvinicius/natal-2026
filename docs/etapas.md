@@ -123,3 +123,13 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - Ao abrir o app, as listas são pedidas todas juntas, e não em fila.
 - Medido com 0,7 s por resposta: abrir 1,47 s (perfil comum, antes) e 0,78 s (administrador, depois); trocar de tela de 0,72 s para 0,08 s.
 - Testes: 247 de 247 (167 + 80).
+
+## Tarefa 5k: itens das notas e categoria por item
+- Cada compra guarda a lista de itens (produto, quantidade, unidade, valor de cada, total e categoria) na própria despesa, coluna `itens` (migração 0005). Permissões, aprovação e rateio não mudaram; o banco exige que os itens somem o valor da despesa. Aluguel não tem itens.
+- **Sem comprovante, a pessoa digita item por item** e o app soma. Com comprovante, a leitura traz os itens para conferir. O campo "Categoria" da nota deu lugar a "Tipo de gasto" (Compras ou Aluguel).
+- Se os itens lidos não fecham com a nota: o que falta vira o item "Diferença da nota"; o que sobra é repartido como desconto. A tela avisa nos dois casos.
+- Despesas ganhou "Por nota | Por item". A lista por item junta compras iguais, com valor médio (total pago ÷ quantidade), sem aluguel e sem recusadas. O Painel soma as categorias por item.
+- A leitura pode levar até 1 minuto (antes, 20 segundos), porque agora copia a nota inteira.
+- Testes ajustados só onde a regra pedida mudou: formulário (categoria por item, valor do item), tempo da leitura e tamanho da resposta.
+- Testes: 273 de 273 (190 + 83).
+- **Fragilidades conhecidas:** a leitura dos itens foi testada só no simulador, não com uma nota real. O mesmo produto com nomes diferentes aparece em linhas separadas. A exigência de itens sem comprovante está no app, não no banco.

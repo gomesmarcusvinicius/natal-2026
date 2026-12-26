@@ -24,7 +24,12 @@ function semear(s: Falso) {
   ] as const
   linhas.forEach(([descricao, valor_centavos, categoria, situacao], i) => {
     const em = `2026-12-20T1${i}:00:00Z`
-    s.despesas.push({ ...base, id: crypto.randomUUID(), descricao, valor_centavos, categoria, situacao,
+    const un = { quantidade: 1.234, unidade: 'kg' as const, unitarioCentavos: 11_998 }
+    const itens = i !== 1 && i !== 4 ? null : [
+      { ...un, nome: 'Picanha bovina maturada com nome comprido 1 kg', impresso: 'PICANHA BOV MATUR', totalCentavos: valor_centavos - 700, categoria: 'alimentacao' as const },
+      { ...un, nome: 'Papel higiênico', totalCentavos: 700, categoria: 'higiene' as const },
+    ]
+    s.despesas.push({ ...base, id: crypto.randomUUID(), descricao, valor_centavos, categoria, situacao, itens,
       motivo_recusa: situacao === 'recusada' ? 'Sem nota' : null, criada_em: em, atualizada_em: em })
   })
 }
@@ -120,10 +125,23 @@ for (const esquema of ['dark', 'light'] as const) {
         }
       }
       await irPara(page, 'Despesas')
+      await page.getByRole('button', { name: 'Por item' }).click()
+      await page.getByRole('button', { name: /Picanha/ }).click()
+      expect(await problemas(page), 'por item').toEqual([])
+      const fora = await page.locator('.tabela-itens').evaluate(t => {
+        const borda = t.parentElement!.getBoundingClientRect().right
+        return [...t.querySelectorAll('td')].filter(c => c.getBoundingClientRect().right > borda).length
+      })
+      expect(fora, 'célula fora do cartão').toBe(0)
+      await page.getByRole('button', { name: 'Por nota' }).click()
       await page.getByTestId('item-despesa').filter({ hasText: 'Gelo' }).click()
       expect(await problemas(page), 'detalhe').toEqual([])
       await page.getByRole('button', { name: 'Editar' }).click()
       expect(await problemas(page), 'edição').toEqual([])
+      await page.getByRole('button', { name: /^Corrigir Picanha/ }).click()
+      await page.getByRole('button', { name: 'Adicionar item' }).click()
+      await page.getByRole('button', { name: 'Salvar' }).click()
+      expect(await problemas(page), 'edição com item em falta').toEqual([])
     })
   }
 }

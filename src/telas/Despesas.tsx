@@ -6,44 +6,51 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type CSSProperties,
   type FormEvent,
 } from 'react'
+import { flushSync } from 'react-dom'
 import {
   apagarComprovante,
   atualizarDespesa,
-  CATEGORIAS,
   excluirDespesa,
   enviarComprovante,
   dadosEmMemoria,
   listarDespesas,
   listarDespesasAtivas,
   recusarDespesa,
-  ROTULO_CATEGORIA,
   ROTULO_SITUACAO,
   ROTULO_TIPO_DOCUMENTO,
-  type Categoria,
   type Despesa,
   type Pessoa,
   type Situacao,
   type TipoDocumento,
 } from '../dados.ts'
 import { saoParecidas } from '../duplicidade.ts'
-import { formatarData, formatarReais, lerReais } from '../formato.ts'
+import { CamposGasto, EditorItens, ItensDaNota } from '../EditorItens.tsx'
+import { formatarData, formatarReais } from '../formato.ts'
 import { AvisoDesatualizado, Carregando, Icone, type NomeIcone } from '../Icone.tsx'
+import {
+  abrirGasto,
+  fecharGasto,
+  gastoVazio,
+  marcarErrosGasto,
+  rotuloCategorias,
+  type Gasto,
+} from '../itens.ts'
 import { useTelaLarga } from '../telaLarga.ts'
 import { Comprovante } from './Comprovante.tsx'
+import { Itens } from './Itens.tsx'
 import {
   avisoParaData,
-  erroCampoCategoria,
   erroCampoData,
   erroCampoDescricao,
   erroCampoPagoPor,
   erroCampoTipoDocumento,
-  erroCampoValor,
   juntarDescritores,
-  ORDEM_CAMPOS_DESPESA,
   ordenarPessoasParaPagador,
   prepararArquivoComprovante,
+  primeiroErroFormulario,
   type CampoDespesaForm,
 } from './Lancar.tsx'
 
@@ -73,10 +80,8 @@ function compararPorDataComprovante(a: Despesa, b: Despesa): number {
 }
 
 const IDS_CAMPOS_EDICAO: Record<CampoDespesaForm, string> = {
-  valor: 'edicao-valor',
   data: 'edicao-data',
   descricao: 'edicao-descricao',
-  categoria: 'edicao-categoria',
   pagoPorId: 'edicao-quem-pagou',
   tipoDocumento: 'edicao-tipo-documento',
 }
@@ -95,6 +100,7 @@ export function Despesas({
   const [carregando, setCarregando] = useState(true)
   const [erroLista, setErroLista] = useState<string | null>(null)
   const [filtro, setFiltro] = useState<Filtro>('todas')
+  const [porItem, setPorItem] = useState(false)
 
   const [selecionadaId, setSelecionadaId] = useState<string | null>(despesaInicialId)
   const [editando, setEditando] = useState(false)
@@ -111,10 +117,9 @@ export function Despesas({
   const [erroAcao, setErroAcao] = useState<string | null>(null)
 
   // Campos de edição
-  const [valor, setValor] = useState('')
+  const [gasto, setGasto] = useState(gastoVazio)
   const [data, setData] = useState('')
   const [descricao, setDescricao] = useState('')
-  const [categoria, setCategoria] = useState<Categoria | ''>('')
   const [pagoPorId, setPagoPorId] = useState(eu.id)
   const [tipoDocumento, setTipoDocumento] = useState<TipoDocumento | ''>('sem_comprovante')
   const [arquivoEdicaoNovo, setArquivoEdicaoNovo] = useState<File | null>(null)
@@ -179,6 +184,7 @@ export function Despesas({
 
   useEffect(() => {
     if (!despesaInicialId) return
+    setPorItem(false)
     setSelecionadaId(despesaInicialId)
     setEditando(false)
     setConfirmandoExclusao(false)
@@ -230,6 +236,11 @@ export function Despesas({
     })
   }
 
+  function mudarGasto(novo: Gasto) {
+    setGasto(novo)
+    setParecidas([])
+  }
+
   function abrirComprovante(caminho: string) {
     setErroAcao(null)
     setCaminhoComprovante(caminho)
@@ -274,10 +285,9 @@ export function Despesas({
   }
 
   function iniciarEdicao(d: Despesa) {
-    setValor(formatarReais(d.valorCentavos).replace(/^R\$ /, ''))
+    setGasto({ ...abrirGasto(d.descricao, d.valorCentavos, d.categoria, d.itens), totalNotaCentavos: null })
     setData(d.data)
     setDescricao(d.descricao)
-    setCategoria(d.categoria)
     setPagoPorId(d.pagoPorId)
     setTipoDocumento(d.tipoDocumento)
     setArquivoEdicaoNovo(null)
@@ -312,6 +322,7 @@ export function Despesas({
         data: selecionada.data,
         descricao: selecionada.descricao,
         categoria: selecionada.categoria,
+        itens: selecionada.itens,
         tipoDocumento: novoTipo,
         anexoPath: novoCaminho,
         reenviar: ehReenvio,
@@ -348,14 +359,10 @@ export function Despesas({
 
     const teraComprovante = Boolean(arquivoEdicaoNovo || selecionada.anexoPath)
     const mapaErros: Partial<Record<CampoDespesaForm, string>> = {}
-    const eValor = erroCampoValor(valor)
-    if (eValor) mapaErros.valor = eValor
     const eData = erroCampoData(data)
     if (eData) mapaErros.data = eData
     const eDesc = erroCampoDescricao(descricao)
     if (eDesc) mapaErros.descricao = eDesc
-    const eCat = erroCampoCategoria(categoria)
-    if (eCat) mapaErros.categoria = eCat
     const ePago = erroCampoPagoPor(pagoPorId)
     if (ePago) mapaErros.pagoPorId = ePago
     const eTipo = erroCampoTipoDocumento(
@@ -366,18 +373,20 @@ export function Despesas({
     )
     if (eTipo) mapaErros.tipoDocumento = eTipo
 
-    const primeiroInvalido = ORDEM_CAMPOS_DESPESA.find(c => Boolean(mapaErros[c]))
-    if (primeiroInvalido) {
-      setErrosEdicao(mapaErros)
-      setErroAcao(mapaErros[primeiroInvalido]!)
-      document.getElementById(IDS_CAMPOS_EDICAO[primeiroInvalido])?.focus()
+    const primeiroErro = primeiroErroFormulario(gasto, 'edicao', mapaErros, IDS_CAMPOS_EDICAO)
+    if (primeiroErro) {
+      flushSync(() => {
+        setErrosEdicao(mapaErros)
+        setErroAcao(primeiroErro.mensagem)
+        setGasto(marcarErrosGasto)
+      })
+      document.getElementById(primeiroErro.idCampo)?.focus()
       return
     }
 
     setErrosEdicao({})
-    const valorCentavos = lerReais(valor)!
+    const { valorCentavos, categoria, itens } = fecharGasto(gasto)
     const descricaoLimpa = descricao.trim()
-    const categoriaValida = categoria as Categoria
     const tipoValido = tipoDocumento as TipoDocumento
 
     salvandoEdicaoRef.current = true
@@ -388,7 +397,7 @@ export function Despesas({
         const encontradas = ativas.filter(
           d =>
             d.id !== selecionada.id &&
-            saoParecidas({ valorCentavos, data, categoria: categoriaValida, pagoPorId }, d),
+            saoParecidas({ valorCentavos, data, categoria, pagoPorId }, d),
         )
         if (encontradas.length > 0) {
           setParecidas(encontradas)
@@ -412,7 +421,8 @@ export function Despesas({
         valorCentavos,
         data,
         descricao: descricaoLimpa,
-        categoria: categoriaValida,
+        categoria,
+        itens,
         tipoDocumento: tipoValido,
         anexoPath: anexoFinal,
         reenviar: ehReenvio,
@@ -555,29 +565,12 @@ export function Despesas({
         </h2>
 
         <form className="pilha" onSubmit={aoSubmeterEdicao} noValidate>
-          <div className="campo">
-            <label htmlFor="edicao-valor">Valor</label>
-            <input
-              id="edicao-valor"
-              type="text"
-              inputMode="decimal"
-              value={valor}
-              aria-invalid={errosEdicao.valor ? 'true' : undefined}
-              aria-describedby={juntarDescritores(errosEdicao.valor && 'erro-edicao-valor')}
-              onChange={e => {
-                const novo = e.target.value
-                setValor(novo)
-                setParecidas([])
-                limparErroEdicaoSeCorrigido('valor', erroCampoValor(novo))
-              }}
-              disabled={ocupadoAcao}
-            />
-            {errosEdicao.valor && (
-              <span id="erro-edicao-valor" className="erro-campo">
-                {errosEdicao.valor}
-              </span>
-            )}
-          </div>
+          <CamposGasto
+            prefixo="edicao"
+            gasto={gasto}
+            desativado={ocupadoAcao}
+            aoMudar={mudarGasto}
+          />
 
           <div className="campo">
             <label htmlFor="edicao-data">Data</label>
@@ -636,37 +629,6 @@ export function Despesas({
             {errosEdicao.descricao && (
               <span id="erro-edicao-descricao" className="erro-campo">
                 {errosEdicao.descricao}
-              </span>
-            )}
-          </div>
-
-          <div className="campo">
-            <label htmlFor="edicao-categoria">Categoria</label>
-            <select
-              id="edicao-categoria"
-              value={categoria}
-              aria-invalid={errosEdicao.categoria ? 'true' : undefined}
-              aria-describedby={juntarDescritores(
-                errosEdicao.categoria && 'erro-edicao-categoria',
-              )}
-              onChange={e => {
-                const nova = e.target.value as Categoria | ''
-                setCategoria(nova)
-                setParecidas([])
-                limparErroEdicaoSeCorrigido('categoria', erroCampoCategoria(nova))
-              }}
-              disabled={ocupadoAcao}
-            >
-              <option value="">Escolha uma categoria</option>
-              {CATEGORIAS.map(c => (
-                <option key={c.valor} value={c.valor}>
-                  {c.rotulo}
-                </option>
-              ))}
-            </select>
-            {errosEdicao.categoria && (
-              <span id="erro-edicao-categoria" className="erro-campo">
-                {errosEdicao.categoria}
               </span>
             )}
           </div>
@@ -777,6 +739,16 @@ export function Despesas({
               <div>Novo arquivo selecionado: {arquivoEdicaoNovo.name}</div>
             )}
           </div>
+
+          {gasto.tipo === 'compra' && (
+            <EditorItens
+              itens={gasto.itens}
+              mostrarErros={gasto.mostrarErros}
+              totalNotaCentavos={gasto.totalNotaCentavos}
+              desativado={ocupadoAcao}
+              aoMudar={itens => mudarGasto({ ...gasto, itens })}
+            />
+          )}
 
           {erroAcao && (
             <div role="alert" className="alerta-erro">
@@ -906,7 +878,7 @@ export function Despesas({
             </div>
             <div className="linha-detalhe">
               <span className="rotulo-detalhe">Categoria</span>
-              <span className="valor-detalhe">{ROTULO_CATEGORIA[selecionada.categoria]}</span>
+              <span className="valor-detalhe">{rotuloCategorias(selecionada)}</span>
             </div>
             <div className="linha-detalhe">
               <span className="rotulo-detalhe">Tipo de documento</span>
@@ -927,6 +899,8 @@ export function Despesas({
               </span>
             </div>
           </div>
+
+          {selecionada.itens && <ItensDaNota itens={selecionada.itens} />}
 
           {!mostrandoGrupoPrincipal && podeVerComprovante && selecionada.anexoPath && (
             <div className="pilha-botoes">
@@ -1156,65 +1130,91 @@ export function Despesas({
         </div>
       )}
 
-      <div className="filtros" role="group" aria-label="Filtrar despesas por situação">
-        {opcoesFiltro.map(opcao => (
+      <div
+        className="seletor-visao seletor-duplo"
+        role="group"
+        aria-label="Ver despesas"
+        style={{ '--indice-visao': porItem ? 1 : 0 } as CSSProperties}
+      >
+        <span className="indicador-seletor" aria-hidden="true" />
+        {['Por nota', 'Por item'].map((rotulo, i) => (
           <button
-            key={opcao.valor}
+            key={rotulo}
             type="button"
-            className="botao-filtro"
-            aria-pressed={filtro === opcao.valor}
-            onClick={() => setFiltro(opcao.valor)}
+            aria-pressed={porItem === (i === 1)}
+            onClick={() => setPorItem(i === 1)}
+            disabled={Boolean(selecionada) && listaTravada}
           >
-            <Icone nome={opcao.icone} />
-            <span>{opcao.rotulo}</span>
+            {rotulo}
           </button>
         ))}
       </div>
 
-      {despesasFiltradas.length === 0 ? (
-        <div className="caixa-estado">
-          <p>Nenhuma despesa encontrada.</p>
-        </div>
+      {porItem ? (
+        <Itens despesas={despesas} />
       ) : (
-        <div className="lista-despesas">
-          {despesasFiltradas.map(d => (
-            <button
-              key={d.id}
-              type="button"
-              data-testid="item-despesa"
-              className="item-despesa"
-              aria-current={d.id === selecionadaId ? 'true' : undefined}
-              disabled={Boolean(selecionada) && listaTravada}
-              onClick={() => abrirDetalhe(d)}
-            >
-              <div className="item-linha-meta" data-linha="1">
-                <span>{formatarData(d.data)}</span>
-                <span aria-hidden="true">·</span>
-                <span className="item-categoria">
-                  <Icone nome={d.categoria} />
-                  <span>{ROTULO_CATEGORIA[d.categoria]}</span>
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{mapaNomes.get(d.pagoPorId) ?? 'Desconhecido'}</span>
-              </div>
-              <div className="item-linha-valor" data-linha="2">
-                <span className="item-valor">{formatarReais(d.valorCentavos)}</span>
-                <span className={`selo-situacao selo-${d.situacao}`}>
-                  <span aria-hidden="true">{iconeSituacao(d.situacao)}</span>
-                  <span>{ROTULO_SITUACAO[d.situacao]}</span>
-                </span>
-              </div>
-              <div className="item-descricao" data-linha="3">
-                {d.descricao}
-              </div>
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="filtros" role="group" aria-label="Filtrar despesas por situação">
+            {opcoesFiltro.map(opcao => (
+              <button
+                key={opcao.valor}
+                type="button"
+                className="botao-filtro"
+                aria-pressed={filtro === opcao.valor}
+                onClick={() => setFiltro(opcao.valor)}
+              >
+                <Icone nome={opcao.icone} />
+                <span>{opcao.rotulo}</span>
+              </button>
+            ))}
+          </div>
+
+          {despesasFiltradas.length === 0 ? (
+            <div className="caixa-estado">
+              <p>Nenhuma despesa encontrada.</p>
+            </div>
+          ) : (
+            <div className="lista-despesas">
+              {despesasFiltradas.map(d => (
+                <button
+                  key={d.id}
+                  type="button"
+                  data-testid="item-despesa"
+                  className="item-despesa"
+                  aria-current={d.id === selecionadaId ? 'true' : undefined}
+                  disabled={Boolean(selecionada) && listaTravada}
+                  onClick={() => abrirDetalhe(d)}
+                >
+                  <div className="item-linha-meta" data-linha="1">
+                    <span>{formatarData(d.data)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="item-categoria">
+                      <Icone nome={d.categoria} />
+                      <span>{rotuloCategorias(d)}</span>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{mapaNomes.get(d.pagoPorId) ?? 'Desconhecido'}</span>
+                  </div>
+                  <div className="item-linha-valor" data-linha="2">
+                    <span className="item-valor">{formatarReais(d.valorCentavos)}</span>
+                    <span className={`selo-situacao selo-${d.situacao}`}>
+                      <span aria-hidden="true">{iconeSituacao(d.situacao)}</span>
+                      <span>{ROTULO_SITUACAO[d.situacao]}</span>
+                    </span>
+                  </div>
+                  <div className="item-descricao" data-linha="3">
+                    {d.descricao}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </section>
   )
 
-  if (!larga) {
+  if (!larga || porItem) {
     return (
       <>
         {lista}

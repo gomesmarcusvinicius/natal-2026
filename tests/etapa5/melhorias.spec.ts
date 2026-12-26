@@ -196,21 +196,22 @@ test.describe('Melhorias Etapa 5 (Blocos 1 a 6)', () => {
     await expect(page.getByTestId('carregando')).toBeVisible()
     await expect(page.getByTestId('carregando')).toHaveAttribute('aria-hidden', 'true')
     await expect(page.getByRole('status')).toContainText(/Lendo comprovante/i)
+    await expect.poll(() => typeof liberarLeitura).toBe('function')
     liberarLeitura()
 
-    // Formulário vazio com anexo: valor, data, descrição, categoria e tipo de documento inválidos ao mesmo tempo!
+    // Formulário vazio com anexo: data, descrição, tipo de documento e os campos do item inválidos ao mesmo tempo!
     await expect(page.getByLabel('Valor')).toBeVisible()
     await page.getByRole('button', { name: 'Enviar', exact: true }).click()
 
     // Apenas um role="alert" geral com a primeira mensagem
     const alertas = page.getByRole('alert')
     await expect(alertas).toHaveCount(1)
-    await expect(alertas).toContainText(/valor/i)
+    await expect(alertas).toContainText(/data/i)
 
-    // Foco foi para o primeiro campo inválido (Valor)
-    await expect(page.getByLabel('Valor')).toBeFocused()
+    // Foco foi para o primeiro campo inválido (Data)
+    await expect(page.getByLabel('Data')).toBeFocused()
 
-    for (const rotulo of ['Valor', 'Data', 'Descrição', 'Categoria', 'Tipo de documento']) {
+    for (const rotulo of ['Data', 'Descrição', 'Tipo de documento', 'Produto', 'Valor', 'Categoria']) {
       const campo = page.getByLabel(rotulo)
       await expect(campo).toHaveAttribute('aria-invalid', 'true')
       await expect(campo).toHaveCSS('border-top-width', '2px')
@@ -270,7 +271,7 @@ test.describe('Melhorias Etapa 5 (Blocos 1 a 6)', () => {
     await page.getByRole('button', { name: 'Salvar' }).click()
     await expect(page.getByLabel('Valor')).toHaveAttribute('aria-invalid', 'true')
     await expect(page.getByLabel('Descrição')).toHaveAttribute('aria-invalid', 'true')
-    await expect(page.getByLabel('Valor')).toBeFocused()
+    await expect(page.getByLabel('Descrição')).toBeFocused()
     await page.getByLabel('Valor').fill('110,00')
     await expect(page.getByLabel('Valor')).not.toHaveAttribute('aria-invalid', 'true')
     await expect(page.getByLabel('Descrição')).toHaveAttribute('aria-invalid', 'true')

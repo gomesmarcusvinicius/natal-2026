@@ -36,6 +36,7 @@ export async function preparar() {
   `)
   await banco.exec(readFileSync('supabase/migrations/0001_inicial.sql','utf8'))
   await banco.exec(readFileSync('supabase/migrations/0004_avatares.sql','utf8'))
+  await banco.exec(readFileSync('supabase/migrations/0005_itens.sql','utf8'))
   await banco.exec(`
     set role service_role;
     insert into familias(id,nome) values ('${id(10)}','Lua');

@@ -1,15 +1,17 @@
-import type { Categoria, Despesa, Situacao } from './dados.ts'
+import type { Categoria, Despesa, ItemDespesa, Situacao } from './dados.ts'
 import type { Rateio } from './rateio.ts'
 
-type Gasto = Pick<Despesa, 'autorId' | 'pagoPorId' | 'valorCentavos' | 'data' | 'categoria' | 'situacao'>
+type Gasto = Pick<Despesa, 'autorId' | 'pagoPorId' | 'valorCentavos' | 'data' | 'categoria' | 'situacao'> & {
+  itens?: ItemDespesa[] | null
+}
 
 const DIAS_DA_CASA = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']
 
 const somar = (lista: Gasto[]) => lista.reduce((soma, d) => soma + d.valorCentavos, 0)
 
-function agrupar<C extends string>(lista: Gasto[], chave: (d: Gasto) => C): [C, number][] {
+function agrupar<C extends string>(partes: [C, number][]): [C, number][] {
   const grupos = new Map<C, number>()
-  for (const d of lista) grupos.set(chave(d), (grupos.get(chave(d)) ?? 0) + d.valorCentavos)
+  for (const [chave, centavos] of partes) grupos.set(chave, (grupos.get(chave) ?? 0) + centavos)
   return [...grupos]
 }
 
@@ -20,7 +22,9 @@ export function resumirGastos(despesas: Gasto[], comAluguelNosDias = false) {
     return { qtd: lista.length, centavos: somar(lista) }
   }
   const validas = despesas.filter(d => d.situacao !== 'recusada')
-  const dias = agrupar(validas.filter(d => comAluguelNosDias || d.categoria !== 'aluguel'), d => d.data)
+  const dias = agrupar(validas
+    .filter(d => comAluguelNosDias || d.categoria !== 'aluguel')
+    .map((d): [string, number] => [d.data, d.valorCentavos]))
     .sort(([a], [b]) => (a < b ? -1 : 1))
   const maiorValor = Math.max(...dias.map(([, centavos]) => centavos))
   return {
@@ -30,7 +34,9 @@ export function resumirGastos(despesas: Gasto[], comAluguelNosDias = false) {
       recusada: daSituacao('recusada'),
     },
     gastoCentavos: somar(validas),
-    categorias: agrupar<Categoria>(validas, d => d.categoria).sort((a, b) => b[1] - a[1]),
+    categorias: agrupar(validas.flatMap((d): [Categoria, number][] =>
+      d.itens?.map(i => [i.categoria, i.totalCentavos]) ?? [[d.categoria, d.valorCentavos]],
+    )).sort((a, b) => b[1] - a[1]),
     dias,
     maiorDia: dias.find(([, centavos]) => centavos === maiorValor)?.[0] ?? null,
   }

@@ -25,6 +25,10 @@ export const TRACOS = {
   decoracao: 'M12 2l5 7h-3l4 6H6l4-6H7zM12 15v6',
   transporte: 'M4 16v-4l2-6h12l2 6v4zM4 12h16M6 16v3M18 16v3',
   casa_limpeza: 'M12 3v9M7 12h10l2 9H5zM10 17v4M14 17v4',
+  limpeza: 'M12 3v9M7 12h10l2 9H5zM10 17v4M14 17v4',
+  bebidas: 'M10 2h4v5l2 3v12H8V10l2-3zM8 14h8',
+  higiene: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',
+  utilidades: 'M5 8h14l1 13H4zM9 11V6a3 3 0 0 1 6 0v5',
   lazer: 'M12 5c-5 0-9 3-9 8h18c0-5-4-8-9-8M12 3v18',
   outros: 'M3.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M17.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
 } as const

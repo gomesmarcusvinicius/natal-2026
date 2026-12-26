@@ -10,6 +10,25 @@ export type Categoria =
   | 'casa_limpeza'
   | 'lazer'
   | 'outros'
+  | 'bebidas'
+  | 'higiene'
+  | 'limpeza'
+  | 'utilidades'
+/** `casa_limpeza` só existe em despesas antigas, de quando a categoria era da nota. */
+export type CategoriaItem = Exclude<Categoria, 'aluguel' | 'casa_limpeza'>
+export type Unidade = 'un' | 'kg' | 'g' | 'l' | 'ml' | 'pct' | 'cx' | 'dz'
+
+export type ItemDespesa = {
+  nome: string
+  /** Texto original da nota, quando o item foi lido de uma. */
+  impresso?: string
+  quantidade: number
+  unidade: Unidade
+  unitarioCentavos: number
+  /** Já com o desconto do item. */
+  totalCentavos: number
+  categoria: CategoriaItem
+}
 export type TipoDocumento = 'nota' | 'pix' | 'sem_comprovante'
 
 export type Familia = {
@@ -35,6 +54,7 @@ export type Despesa = {
   data: string
   descricao: string
   categoria: Categoria
+  itens: ItemDespesa[] | null
   tipoDocumento: TipoDocumento
   anexoPath: string | null
   situacao: Situacao
@@ -49,7 +69,9 @@ export type LeituraComprovante = {
   valorCentavos: number | null
   data: string | null
   descricao: string | null
-  categoria: Exclude<Categoria, 'outros'> | null
+  categoria: Categoria | null
+  itens?: (Omit<ItemDespesa, 'categoria'> & { categoria: CategoriaItem | null })[]
+  ajusteCentavos?: number
   pagador: string | null
   somenteMarcados: boolean
 }
@@ -63,6 +85,7 @@ export type NovaDespesa = {
   data: string
   descricao: string
   categoria: Categoria
+  itens: ItemDespesa[] | null
   tipoDocumento: TipoDocumento
   anexoPath: string | null
 }
@@ -71,14 +94,16 @@ export type AtualizacaoDespesa = Omit<NovaDespesa, 'id'> & {
   reenviar?: boolean
 }
 
-export const CATEGORIAS: readonly { valor: Categoria; rotulo: string }[] = [
-  { valor: 'aluguel', rotulo: 'Aluguel' },
-  { valor: 'alimentacao', rotulo: 'Alimentação' },
-  { valor: 'decoracao', rotulo: 'Decoração' },
-  { valor: 'transporte', rotulo: 'Transporte' },
-  { valor: 'casa_limpeza', rotulo: 'Casa e limpeza' },
-  { valor: 'lazer', rotulo: 'Lazer' },
-  { valor: 'outros', rotulo: 'Outros' },
+export const CATEGORIAS_ITEM: readonly CategoriaItem[] = [
+  'alimentacao',
+  'bebidas',
+  'higiene',
+  'limpeza',
+  'utilidades',
+  'decoracao',
+  'transporte',
+  'lazer',
+  'outros',
 ]
 
 export const ROTULO_CATEGORIA: Record<Categoria, string> = {
@@ -89,6 +114,10 @@ export const ROTULO_CATEGORIA: Record<Categoria, string> = {
   casa_limpeza: 'Casa e limpeza',
   lazer: 'Lazer',
   outros: 'Outros',
+  bebidas: 'Bebidas',
+  higiene: 'Higiene',
+  limpeza: 'Limpeza',
+  utilidades: 'Utilidades',
 }
 
 export const ROTULO_TIPO_DOCUMENTO: Record<TipoDocumento, string> = {
@@ -127,6 +156,7 @@ type LinhaDespesa = {
   data: string
   descricao: string
   categoria: Categoria
+  itens?: ItemDespesa[] | null
   tipo_documento: TipoDocumento
   anexo_path: string | null
   situacao: Situacao
@@ -157,6 +187,7 @@ function mapearDespesa(l: LinhaDespesa): Despesa {
     data: l.data,
     descricao: l.descricao,
     categoria: l.categoria,
+    itens: l.itens ?? null,
     tipoDocumento: l.tipo_documento,
     anexoPath: l.anexo_path,
     situacao: l.situacao,
@@ -369,6 +400,7 @@ export async function criarDespesa(nova: NovaDespesa): Promise<void> {
     data: nova.data,
     descricao: nova.descricao,
     categoria: nova.categoria,
+    itens: nova.itens,
     tipo_documento: nova.tipoDocumento,
     anexo_path: nova.anexoPath,
   })
@@ -381,6 +413,7 @@ export async function criarDespesa(nova: NovaDespesa): Promise<void> {
         data: nova.data,
         descricao: nova.descricao,
         categoria: nova.categoria,
+        itens: nova.itens,
         tipoDocumento: nova.tipoDocumento,
         anexoPath: nova.anexoPath,
       })
@@ -399,6 +432,7 @@ export async function atualizarDespesa(id: string, dados: AtualizacaoDespesa): P
       data: dados.data,
       descricao: dados.descricao,
       categoria: dados.categoria,
+      itens: dados.itens,
       tipo_documento: dados.tipoDocumento,
       anexo_path: dados.anexoPath,
       ...(dados.reenviar ? { situacao: 'pendente' as const } : {}),

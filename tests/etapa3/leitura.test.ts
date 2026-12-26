@@ -45,14 +45,14 @@ function simular(saida: unknown = nota, arquivo = jpeg) {
 test('nota em JPEG, somente após validar a sessão, baixar e contar', async () => {
   const { chamar, getUser, download, rpc, parse } = simular()
   expect(await (await chamar()).json()).toEqual({ tipoDocumento: 'nota', valorCentavos: 123456,
-    data: nota.data, descricao: nota.descricao, categoria: nota.categoria, pagador: null, somenteMarcados: false })
+    data: nota.data, descricao: nota.descricao, categoria: nota.categoria, pagador: null, somenteMarcados: false, itens: [], ajusteCentavos: 0 })
   expect(getUser).toHaveBeenCalledBefore(download)
   expect(download).toHaveBeenCalledWith(caminho)
   expect(download).toHaveBeenCalledBefore(rpc)
   expect(rpc).toHaveBeenCalledWith('registrar_leitura')
   expect(rpc).toHaveBeenCalledBefore(parse)
   const [pedido, opcoes] = parse.mock.calls[0]!
-  expect(pedido).toMatchObject({ model: 'claude-opus-5-6', max_tokens: 4000,
+  expect(pedido).toMatchObject({ model: 'claude-opus-5-6', max_tokens: 16000,
     output_config: { effort: 'medium', format: { type: 'json_schema' } } })
   expect(opcoes).toMatchObject({ maxRetries: 1, signal: expect.any(AbortSignal) })
   expect(pedido.messages[0].content[0]).toEqual({ type: 'image',
@@ -73,7 +73,7 @@ test.each([['1234.56', 123456], ['1234,56', 123456], ['0,01', 1], ['21474836,47'
   'converte %s e descarta campos inválidos', async (valor, valorCentavos) => {
     const { chamar } = simular({ ...nota, valor, descricao: ' ', categoria: 'outros', data: '2026-02-29' })
     expect(await (await chamar()).json()).toEqual({ tipoDocumento: 'nota', valorCentavos,
-      descricao: null, categoria: null, data: null, pagador: null, somenteMarcados: false })
+      descricao: null, categoria: null, data: null, pagador: null, somenteMarcados: false, itens: [], ajusteCentavos: 0 })
   })
 
 test('preserva os primeiros 200 caracteres da descrição e descarta categoria desconhecida', async () => {
@@ -85,7 +85,7 @@ test('preserva os primeiros 200 caracteres da descrição e descarta categoria d
 test('ilegível admite todos os campos nulos', async () => {
   const { chamar } = simular({ tipoDocumento: null, valor: null, descricao: null, categoria: null, data: null })
   expect(await (await chamar()).json()).toEqual({ tipoDocumento: null, valorCentavos: null,
-    descricao: null, categoria: null, data: null, pagador: null, somenteMarcados: false })
+    descricao: null, categoria: null, data: null, pagador: null, somenteMarcados: false, itens: [], ajusteCentavos: 0 })
 })
 
 test.each([
@@ -159,4 +159,35 @@ test('recusa, limite, esquema, JSON e rede sem expor detalhes', async () => {
     }
     expect(JSON.stringify(log.mock.calls)).not.toContain(caminho)
   } finally { log.mockRestore() }
+})
+
+const lido = (nome: string, total: string, extra = {}) => ({ impresso: nome.toUpperCase(), nome, quantidade: '1',
+  unidade: 'UN', valorUnitario: total, total, categoria: 'alimentacao', marcado: false, ...extra })
+const totais = (itens: { totalCentavos: number }[]) => itens.map(i => i.totalCentavos)
+
+test('itens com quantidade em peso, unidade e categoria próprias', async () => {
+  const { chamar } = simular({ ...nota, valor: '42,73', itens: [
+    lido('Batata', '32,73', { quantidade: '3,28', unidade: 'KG', valorUnitario: '9,98' }),
+    lido('Sabão', '10,00', { quantidade: '2,000', unidade: 'Und', valorUnitario: null, categoria: 'limpeza' }),
+  ] })
+  expect(await (await chamar()).json()).toMatchObject({ ajusteCentavos: 0, valorCentavos: 4273, itens: [
+    { nome: 'Batata', impresso: 'BATATA', quantidade: 3.28, unidade: 'kg', unitarioCentavos: 998, totalCentavos: 3273 },
+    { nome: 'Sabão', quantidade: 2, unidade: 'un', unitarioCentavos: 500, totalCentavos: 1000, categoria: 'limpeza' },
+  ] })
+})
+
+test('itens sempre fecham com o total: falta vira item e desconto geral é repartido', async () => {
+  const itens = [lido('A', '10,00'), lido('B', '20,00'), lido('C', '?')]
+  const ler = async (valor: string | null) => (await simular({ ...nota, valor, itens }).chamar()).json()
+  expect((await ler('35,00')).itens.at(-1)).toMatchObject({ nome: 'Diferença da nota', totalCentavos: 500, categoria: 'outros' })
+  const comDesconto = await ler('25,00')
+  expect(totais(comDesconto.itens)).toEqual([833, 1667])
+  expect(comDesconto.ajusteCentavos).toBe(-500)
+  expect(totais((await ler(null)).itens)).toEqual([1000, 2000])
+})
+
+test('com itens marcados à mão, só eles entram', async () => {
+  const { chamar } = simular({ ...nota, valor: '30', valoresMarcados: ['20'],
+    itens: [lido('A', '10,00'), lido('B', '20,00', { marcado: true })] })
+  expect(await (await chamar()).json()).toMatchObject({ valorCentavos: 2000, itens: [{ nome: 'B', totalCentavos: 2000 }] })
 })

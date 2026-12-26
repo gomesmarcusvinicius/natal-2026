@@ -1,15 +1,9 @@
 import { deflateSync } from 'node:zlib'
 import type { Page, Route } from '@playwright/test'
+import type { Categoria, ItemDespesa, LeituraComprovante } from '../../src/dados.ts'
 import { emailDoUsuario } from '../../src/usuario.ts'
 
-export type CategoriaBanco =
-  | 'aluguel'
-  | 'alimentacao'
-  | 'decoracao'
-  | 'transporte'
-  | 'casa_limpeza'
-  | 'lazer'
-  | 'outros'
+type CategoriaBanco = Categoria
 
 export type SituacaoBanco = 'pendente' | 'aprovada' | 'recusada'
 export type TipoDocumentoBanco = 'nota' | 'pix' | 'sem_comprovante'
@@ -32,6 +26,7 @@ export type DespesaLinha = {
   data: string
   descricao: string
   categoria: CategoriaBanco
+  itens?: ItemDespesa[] | null
   tipo_documento: TipoDocumentoBanco
   anexo_path: string | null
   situacao: SituacaoBanco
@@ -49,10 +44,17 @@ export type LeituraResposta = {
   valorCentavos: number | null
   data: string | null
   descricao: string | null
-  categoria: Exclude<CategoriaBanco, 'outros'> | null
+  categoria: CategoriaBanco | null
+  itens?: LeituraComprovante['itens']
+  ajusteCentavos?: number
   pagador?: string | null
   somenteMarcados?: boolean
 }
+
+/** Mesma regra do banco: os itens somam o valor e aluguel não tem itens. */
+const itensFecham = (d: Partial<DespesaLinha>) =>
+  !d.itens ||
+  (d.categoria !== 'aluguel' && d.itens.reduce((s, i) => s + i.totalCentavos, 0) === d.valor_centavos)
 
 export const IDS = {
   familiaMar: '10000000-0000-4000-8000-000000000001',
@@ -509,7 +511,8 @@ export async function instalarSupabaseFalso(page: Page) {
             !corpo.descricao?.trim() ||
             !corpo.categoria ||
             !tipo ||
-            (anexo === null) !== (tipo === 'sem_comprovante')
+            (anexo === null) !== (tipo === 'sem_comprovante') ||
+            !itensFecham(corpo)
           ) {
             return responderJson(route, 400, { code: '23514', message: 'Violação de regra na despesa' })
           }
@@ -522,6 +525,7 @@ export async function instalarSupabaseFalso(page: Page) {
             data: corpo.data,
             descricao: corpo.descricao,
             categoria: corpo.categoria,
+            itens: corpo.itens ?? null,
             tipo_documento: tipo,
             anexo_path: anexo,
             situacao: pessoa.admin ? 'aprovada' : 'pendente',
@@ -565,12 +569,16 @@ export async function instalarSupabaseFalso(page: Page) {
             if ((novoAnexo === null) !== (novoTipo === 'sem_comprovante')) {
               return responderJson(route, 400, { code: '23514', message: 'Violação de regra de comprovante' })
             }
+            if (!itensFecham({ ...alvo, ...patch })) {
+              return responderJson(route, 400, { code: '23514', message: 'Itens não fecham com o valor' })
+            }
             const agora = proximoInstante()
             if (patch.pago_por_id !== undefined) alvo.pago_por_id = patch.pago_por_id
             if (patch.valor_centavos !== undefined) alvo.valor_centavos = patch.valor_centavos
             if (patch.data !== undefined) alvo.data = patch.data
             if (patch.descricao !== undefined) alvo.descricao = patch.descricao
             if (patch.categoria !== undefined) alvo.categoria = patch.categoria
+            if (patch.itens !== undefined) alvo.itens = patch.itens
             alvo.tipo_documento = novoTipo
             alvo.anexo_path = novoAnexo
 

@@ -90,8 +90,8 @@ test.describe('Tela Lançar', () => {
       buffer: criarPngFicticio(400, 400),
     })
 
-    const selectCategoria = page.getByLabel('Categoria')
-    await expect(selectCategoria).toHaveValue('')
+    // O Pix não diz se foi compra ou aluguel
+    await expect(page.getByLabel('Tipo de gasto')).toHaveValue('')
 
     const selectQuemPagou = page.getByLabel('Quem pagou')
     await expect(selectQuemPagou).toHaveValue(IDS.pessoaBia)
@@ -103,7 +103,13 @@ test.describe('Tela Lançar', () => {
     // Data anterior a 01/11/2026 mostra aviso para conferir
     await expect(page.getByText(/01\/11\/2026/)).toBeVisible()
 
+    await page.getByRole('button', { name: 'Enviar' }).click()
+    await expect(page.getByRole('alert')).toContainText(/compra ou aluguel/i)
+    await page.getByLabel('Tipo de gasto').selectOption('compra')
+
     // Categoria vazia impede o envio
+    const selectCategoria = page.getByLabel('Categoria')
+    await expect(selectCategoria).toHaveValue('')
     await page.getByRole('button', { name: 'Enviar' }).click()
     await expect(page.getByRole('alert')).toContainText(/categoria/i)
     expect(sb.despesas).toHaveLength(0)
@@ -129,7 +135,7 @@ test.describe('Tela Lançar', () => {
     })
   })
 
-  test('erro na leitura ou demora acima de 20 s abre formulário com aviso', async ({ page }) => {
+  test('erro na leitura ou demora acima de 1 minuto abre formulário com aviso', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-12-23T15:00:00Z') })
     const sb = await instalarSupabaseFalso(page)
     sb.aoLerComprovante = async () => ({ status: 502, erro: 'Não consegui ler o comprovante.' })
@@ -146,7 +152,7 @@ test.describe('Tela Lançar', () => {
     await expect(page.getByText(/Não consegui ler|manualmente|preencha/i)).toBeVisible()
     await page.getByRole('button', { name: 'Cancelar' }).click()
 
-    // Agora leitura que demora mais de 20 s
+    // Agora leitura que demora mais de 1 minuto
     sb.aoLerComprovante = () => new Promise<RespostaLeituraSimulada>(() => {})
     await page.locator('input[type="file"]:not([capture])').setInputFiles({
       name: 'lento.pdf',
@@ -155,10 +161,10 @@ test.describe('Tela Lançar', () => {
     })
 
     await expect(page.getByRole('button', { name: 'Preencher sem esperar' })).toBeVisible()
-    await page.clock.runFor(20_500)
+    await page.clock.runFor(75_500)
 
     await expect(page.getByLabel('Descrição')).toBeVisible()
-    await expect(page.getByText(/20 segundos|demorou/i)).toBeVisible()
+    await expect(page.getByText(/demorou mais de 1 minuto/i)).toBeVisible()
   })
 
   test('ignora resposta atrasada da leitura depois que a pessoa toca em Preencher sem esperar', async ({ page }) => {
@@ -241,11 +247,12 @@ test.describe('Tela Lançar', () => {
     await page.getByLabel('Valor').fill('85,00')
     await page.getByLabel('Data').fill('2026-12-25')
     await page.getByLabel('Descrição').fill('Peixaria no Pix')
+    await page.getByLabel('Produto').fill('Item de teste')
     await page.getByLabel('Categoria').selectOption('alimentacao')
     await page.getByRole('button', { name: 'Enviar' }).click()
 
     await expect(page.getByText('Peixaria Itaúna')).toBeVisible()
-    await expect(page.getByText('R$ 85,00')).toBeVisible()
+    await expect(page.getByText('R$ 85,00 em 24/12/2026')).toBeVisible()
     await expect(page.getByText('24/12/2026')).toBeVisible()
     await expect(page.getByText('Lançado por: Duda Nunes')).toBeVisible()
     await expect(page.getByText('Recusada não conta como duplicada')).toHaveCount(0)
@@ -279,6 +286,7 @@ test.describe('Tela Lançar', () => {
     await page.getByLabel('Valor').fill('89,90')
     await page.getByLabel('Data').fill('2026-12-23')
     await page.getByLabel('Descrição').fill('Compras da ceia')
+    await page.getByLabel('Produto').fill('Item de teste')
     await page.getByLabel('Categoria').selectOption('alimentacao')
 
     let idTentativa = ''
@@ -334,6 +342,7 @@ test.describe('Tela Lançar', () => {
     await page.getByLabel('Valor').fill('1234.56')
     await page.getByLabel('Data').fill('2026-12-23')
     await page.getByLabel('Descrição').fill('Carvão e bebidas')
+    await page.getByLabel('Produto').fill('Item de teste')
     await page.getByLabel('Categoria').selectOption('alimentacao')
 
     await page.getByRole('button', { name: 'Enviar' }).evaluate(el => {

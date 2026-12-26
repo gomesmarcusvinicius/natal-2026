@@ -274,6 +274,7 @@ test('G: cancelar após início de insert não apaga comprovante; 23505 com falh
   await page.getByLabel('Valor').fill('72,00')
   await page.getByLabel('Data').fill('2026-12-24')
   await page.getByLabel('Descrição').fill('Frutas tropicais')
+  await page.getByLabel('Produto').fill('Item de teste')
   await page.getByLabel('Categoria').selectOption('alimentacao')
 
   s.atrasoInsertMs = 900

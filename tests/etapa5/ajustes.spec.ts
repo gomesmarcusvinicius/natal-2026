@@ -77,6 +77,7 @@ test('botão Enviar vira x vermelho com campo faltando, volta ao corrigir e vira
   await page.getByLabel('Data').fill('2026-12-23')
   await page.getByLabel('Descrição').fill('Pão')
   await expect(botao).toHaveAttribute('data-estado', 'falta')
+  await page.getByLabel('Produto').fill('Item de teste')
   await page.getByLabel('Categoria').selectOption('alimentacao')
   await expect(botao).toHaveText('Enviar')
 
@@ -96,6 +97,7 @@ test('se o envio falhar, o botão não vira check', async ({ page }) => {
   await page.getByLabel('Valor').fill('45,90')
   await page.getByLabel('Data').fill('2026-12-23')
   await page.getByLabel('Descrição').fill('Pão')
+  await page.getByLabel('Produto').fill('Item de teste')
   await page.getByLabel('Categoria').selectOption('alimentacao')
   await page.locator('button[type="submit"]').click()
   await expect(page.getByRole('alert')).toBeVisible()
