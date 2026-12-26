@@ -133,3 +133,7 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - Testes ajustados só onde a regra pedida mudou: formulário (categoria por item, valor do item), tempo da leitura e tamanho da resposta.
 - Testes: 273 de 273 (190 + 83).
 - **Fragilidades conhecidas:** a leitura dos itens foi testada só no simulador, não com uma nota real. O mesmo produto com nomes diferentes aparece em linhas separadas. A exigência de itens sem comprovante está no app, não no banco.
+
+## Tarefa 5l: filtro de família em Despesas
+- Vale para "Por nota" e "Por item" e soma com o filtro de situação. A família é a de **quem pagou**, como no rateio, e não a de quem lançou.
+- Testes: 274 de 274 (190 + 84).

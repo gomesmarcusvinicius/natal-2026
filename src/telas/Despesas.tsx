@@ -18,6 +18,7 @@ import {
   dadosEmMemoria,
   listarDespesas,
   listarDespesasAtivas,
+  listarFamilias,
   recusarDespesa,
   ROTULO_SITUACAO,
   ROTULO_TIPO_DOCUMENTO,
@@ -101,6 +102,8 @@ export function Despesas({
   const [erroLista, setErroLista] = useState<string | null>(null)
   const [filtro, setFiltro] = useState<Filtro>('todas')
   const [porItem, setPorItem] = useState(false)
+  const [familias, setFamilias] = useState(() => dadosEmMemoria().familias ?? [])
+  const [familiaId, setFamiliaId] = useState('')
 
   const [selecionadaId, setSelecionadaId] = useState<string | null>(despesaInicialId)
   const [editando, setEditando] = useState(false)
@@ -166,6 +169,11 @@ export function Despesas({
   useEffect(() => {
     void carregarLista()
   }, [carregarLista])
+
+  useEffect(() => {
+    // Sem as famílias, a tela segue funcionando, só sem este filtro.
+    listarFamilias().then(setFamilias).catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (versaoAnteriorRef.current === versaoLista) return
@@ -246,10 +254,20 @@ export function Despesas({
     setCaminhoComprovante(caminho)
   }
 
-  const despesasFiltradas = useMemo(() => {
-    const base = filtro === 'todas' ? despesas : despesas.filter(d => d.situacao === filtro)
-    return [...base].sort(compararPorDataComprovante)
-  }, [despesas, filtro])
+  // A família da despesa é a de quem pagou, como no rateio.
+  const despesasDaFamilia = useMemo(() => {
+    if (!familiaId) return despesas
+    const daFamilia = new Set(pessoas.filter(p => p.familiaId === familiaId).map(p => p.id))
+    return despesas.filter(d => daFamilia.has(d.pagoPorId))
+  }, [despesas, pessoas, familiaId])
+
+  const despesasFiltradas = useMemo(
+    () =>
+      despesasDaFamilia
+        .filter(d => filtro === 'todas' || d.situacao === filtro)
+        .sort(compararPorDataComprovante),
+    [despesasDaFamilia, filtro],
+  )
 
   function abrirDetalhe(d: Despesa) {
     if (!larga) {
@@ -1150,8 +1168,22 @@ export function Despesas({
         ))}
       </div>
 
+      {familias.length > 0 && (
+        <div className="campo filtro-familia">
+          <label htmlFor="filtro-familia">Família de quem pagou</label>
+          <select id="filtro-familia" value={familiaId} onChange={e => setFamiliaId(e.target.value)}>
+            <option value="">Todas as famílias</option>
+            {familias.map(f => (
+              <option key={f.id} value={f.id}>
+                {f.nome}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {porItem ? (
-        <Itens despesas={despesas} />
+        <Itens despesas={despesasDaFamilia} />
       ) : (
         <>
           <div className="filtros" role="group" aria-label="Filtrar despesas por situação">

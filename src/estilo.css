@@ -1453,6 +1453,10 @@ select,
 
 /* Itens das notas */
 
+.filtro-familia {
+  margin-bottom: 14px;
+}
+
 .seletor-duplo {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 14px;

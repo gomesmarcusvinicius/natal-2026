@@ -110,3 +110,41 @@ test('administrador vê os itens antes de aprovar', async ({ page }) => {
   await expect(page.getByTestId('item-aprovar')).toContainText('Pão francês')
   await expect(page.getByTestId('item-aprovar')).toContainText('0,4 kg × R$ 15,00')
 })
+
+test('filtro de família usa quem pagou, vale por nota e por item e soma com a situação', async ({ page }) => {
+  const s = await instalarSupabaseFalso(page)
+  const nova = (descricao: string, pago_por_id: string, categoria: 'bebidas' | 'limpeza', situacao: 'aprovada' | 'pendente') =>
+    s.despesas.push({
+      id: crypto.randomUUID(), autor_id: IDS.pessoaBia, pago_por_id, valor_centavos: 500, data: '2026-12-26',
+      descricao, categoria, itens: [{ nome: `Item ${descricao}`, quantidade: 1, unidade: 'un', unitarioCentavos: 500, totalCentavos: 500, categoria }],
+      tipo_documento: 'sem_comprovante', anexo_path: null, situacao, motivo_recusa: null, decidida_em: null,
+      criada_em: '2026-12-26T10:00:00Z', atualizada_em: '2026-12-26T10:00:00Z',
+    })
+  nova('Suco', IDS.pessoaBia, 'bebidas', 'aprovada')
+  nova('Gelo', IDS.pessoaBia, 'bebidas', 'pendente')
+  nova('Balde', IDS.pessoaCaio, 'limpeza', 'aprovada')
+  await fazerLoginNaTela(page)
+  await irPara(page, 'Despesas')
+  const familia = page.getByLabel('Família de quem pagou')
+  const notas = page.getByTestId('item-despesa')
+  await expect(notas).toHaveCount(3)
+
+  // Balde foi lançado pela Bia, mas pago pelo Caio, de outra família
+  await familia.selectOption(IDS.familiaSol)
+  await expect(notas).toHaveText([/Balde/])
+  await familia.selectOption(IDS.familiaMar)
+  await expect(notas).toHaveCount(2)
+  await page.getByRole('button', { name: 'Pendentes' }).click()
+  await expect(notas).toHaveText([/Gelo/])
+
+  await page.getByRole('button', { name: 'Por item' }).click()
+  const itens = page.getByTestId('linha-item')
+  await expect(itens).toHaveCount(2)
+  await page.getByRole('button', { name: 'Bebidas' }).click()
+  await familia.selectOption(IDS.familiaSol)
+  await expect(itens).toHaveText([/Item Balde/])
+  await expect(page.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true')
+  // A categoria escolhida volta a valer quando existe de novo
+  await familia.selectOption('')
+  await expect(itens).toHaveCount(2)
+})

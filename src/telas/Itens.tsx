@@ -17,16 +17,18 @@ function Ponto({ categoria }: { categoria: CategoriaItem }) {
 
 /** Tudo o que foi comprado, item a item, somando compras iguais de notas diferentes. */
 export function Itens({ despesas }: { despesas: Despesa[] }) {
-  const [filtro, setFiltro] = useState<CategoriaItem | null>(null)
+  const [filtroEscolhido, setFiltro] = useState<CategoriaItem | null>(null)
   const [abertoChave, setAbertoChave] = useState<string | null>(null)
   const grupos = useMemo(() => agruparItens(despesas), [despesas])
   const categorias = [...new Set(grupos.map(g => g.categoria))]
+  // Ao trocar de família, a categoria escolhida pode não existir mais.
+  const filtro = filtroEscolhido && categorias.includes(filtroEscolhido) ? filtroEscolhido : null
   const visiveis = grupos.filter(g => filtro === null || g.categoria === filtro)
 
   if (grupos.length === 0) {
     return (
       <div className="caixa-estado">
-        <p>Nenhum item comprado ainda.</p>
+        <p>Nenhum item encontrado.</p>
       </div>
     )
   }
