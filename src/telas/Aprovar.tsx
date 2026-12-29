@@ -5,6 +5,7 @@ import {
   listarDespesas,
   listarPessoas,
   recusarDespesa,
+  salvarLancamentosAbertos,
   ROTULO_SITUACAO,
   ROTULO_TIPO_DOCUMENTO,
   type Despesa,
@@ -21,6 +22,9 @@ type Props = {
   eu: Pessoa
   pessoas: Pessoa[]
   sinalAtualizacao: number
+  lancamentosAbertos: boolean
+  aoMudarLancamentos: (abertos: boolean) => void
+  aoGerarRelatorio: () => void
   aoSincronizarPendentes: (qtd: number) => void
 }
 
@@ -30,7 +34,17 @@ function compararMaisAntigaPrimeiro(a: Despesa, b: Despesa): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
-export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes }: Props) {
+export function Aprovar({
+  eu,
+  pessoas,
+  sinalAtualizacao,
+  lancamentosAbertos,
+  aoMudarLancamentos,
+  aoGerarRelatorio,
+  aoSincronizarPendentes,
+}: Props) {
+  const [mudandoLancamentos, setMudandoLancamentos] = useState(false)
+  const [erroLancamentos, setErroLancamentos] = useState<string | null>(null)
   const [despesas, setDespesas] = useState<Despesa[]>(() => dadosEmMemoria().despesas ?? [])
   const [pessoasLista, setPessoasLista] = useState<Pessoa[]>(pessoas)
   const [carregado, setCarregado] = useState(() => dadosEmMemoria().despesas !== undefined)
@@ -122,6 +136,21 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
   )
 
   if (!eu.admin) return null
+
+  async function alternarLancamentos() {
+    setMudandoLancamentos(true)
+    setErroLancamentos(null)
+    try {
+      await salvarLancamentosAbertos(!lancamentosAbertos)
+      aoMudarLancamentos(!lancamentosAbertos)
+    } catch (falha) {
+      setErroLancamentos(
+        falha instanceof Error ? falha.message : 'Não foi possível mudar os lançamentos.',
+      )
+    } finally {
+      setMudandoLancamentos(false)
+    }
+  }
 
   function limparErroMotivo(id: string) {
     setErrosMotivoPorId(atual => {
@@ -265,6 +294,35 @@ export function Aprovar({ eu, pessoas, sinalAtualizacao, aoSincronizarPendentes 
           {avisoTopo}
         </div>
       )}
+
+      <div className="cartao pilha" data-testid="fechamento">
+        <h3 className="titulo-secao" style={{ margin: 0 }}>
+          Fechamento
+        </h3>
+        <p className="nota-simples">
+          {lancamentosAbertos
+            ? 'Lançamentos abertos: todos podem lançar despesas.'
+            : 'Lançamentos interrompidos: só você pode lançar despesas.'}
+        </p>
+        {erroLancamentos && (
+          <div role="alert" className="alerta-erro">
+            {erroLancamentos}
+          </div>
+        )}
+        <div className="pilha-botoes">
+          <button
+            type="button"
+            className="botao botao-secundario"
+            onClick={() => void alternarLancamentos()}
+            disabled={mudandoLancamentos}
+          >
+            {lancamentosAbertos ? 'Interromper lançamentos' : 'Liberar lançamentos'}
+          </button>
+          <button type="button" className="botao botao-secundario" onClick={aoGerarRelatorio}>
+            Gerar relatório
+          </button>
+        </div>
+      </div>
 
       {pendentes.length === 0 ? (
         <div className="caixa-estado">

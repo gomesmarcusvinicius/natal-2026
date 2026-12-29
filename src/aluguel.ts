@@ -1,8 +1,12 @@
 import type { Despesa, Familia, Pessoa } from './dados.ts'
 import { calcularRateio, type Rateio } from './rateio.ts'
 
-type Participante = Pick<Pessoa, 'id' | 'familiaId' | 'pagante' | 'participaDasProprias'>
+type Participante = Pick<Pessoa, 'id' | 'familiaId' | 'pagante' | 'participaDasProprias'> &
+  Partial<Pick<Pessoa, 'isentoAluguel'>>
 type Gasto = Pick<Despesa, 'autorId' | 'pagoPorId' | 'valorCentavos' | 'categoria' | 'situacao'>
+
+export const pagaAluguel = (p: Pick<Participante, 'pagante' | 'isentoAluguel'>) =>
+  p.pagante && !p.isentoAluguel
 
 export function ratearDespesas(
   familias: Familia[], pessoas: Participante[], despesas: Gasto[],
@@ -34,7 +38,7 @@ export function calcularAluguel(
   totalCentavos: number | null, familias: Familia[], pessoas: Participante[], despesas: Gasto[],
 ): Aluguel | null {
   if (totalCentavos === null || totalCentavos === 0) return null
-  const pagantes = pessoas.filter(p => p.pagante)
+  const pagantes = pessoas.filter(pagaAluguel)
     .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   if (!pagantes.length) return null
   if (!Number.isSafeInteger(totalCentavos) || totalCentavos < 0) throw new RangeError('Total inválido')

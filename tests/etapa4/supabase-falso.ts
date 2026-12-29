@@ -16,6 +16,7 @@ export type PessoaLinha = {
   familia_id: string
   pagante: boolean
   participa_das_proprias: boolean
+  isento_aluguel?: boolean
   admin: boolean
 }
 export type DespesaLinha = {
@@ -38,6 +39,7 @@ export type DespesaLinha = {
 export type ConfiguracaoLinha = {
   id: boolean
   aluguel_total_centavos: number | null
+  lancamentos_abertos?: boolean
 }
 export type LeituraResposta = {
   tipoDocumento: 'nota' | 'pix' | null
@@ -460,6 +462,9 @@ export async function instalarSupabaseFalso(page: Page) {
           if ('aluguel_total_centavos' in patch) {
             configuracao[0]!.aluguel_total_centavos = patch.aluguel_total_centavos ?? null
           }
+          if (patch.lancamentos_abertos !== undefined) {
+            configuracao[0]!.lancamentos_abertos = patch.lancamentos_abertos
+          }
           return responderTabela(route, configuracao)
         }
       }
@@ -490,6 +495,9 @@ export async function instalarSupabaseFalso(page: Page) {
               details: null,
               hint: null,
             })
+          }
+          if (configuracao[0]!.lancamentos_abertos === false && !pessoa.admin) {
+            return responderJson(route, 403, { code: '42501', message: 'new row violates row-level security policy' })
           }
           const corpo = JSON.parse(req.postData() ?? '{}') as Partial<DespesaLinha>
           const id = corpo.id ?? crypto.randomUUID()

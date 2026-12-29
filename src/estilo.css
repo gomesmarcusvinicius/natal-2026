@@ -1935,3 +1935,108 @@ thead th {
     transition: none !important;
   }
 }
+
+/* Relatório do administrador: mesma página na tela e no PDF */
+
+.relatorio table {
+  margin-top: 10px;
+  font-size: 0.875rem;
+}
+
+.relatorio th,
+.relatorio td {
+  padding: 6px 4px;
+}
+
+.relatorio tbody > tr > :first-child {
+  overflow-wrap: anywhere;
+}
+
+.relatorio td small {
+  display: block;
+}
+
+.relatorio td:first-child {
+  text-align: left;
+}
+
+.relatorio th small {
+  display: block;
+  font-weight: 400;
+  color: var(--texto-suave);
+}
+
+.relatorio h4,
+.relatorio h5 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.relatorio h4 {
+  margin-top: 20px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--contorno);
+  font-size: 1.125rem;
+}
+
+.relatorio h4 > :last-child,
+.relatorio h5 > :last-child {
+  white-space: nowrap;
+}
+
+.relatorio-compra {
+  margin-top: 14px;
+}
+
+@media print {
+  html[data-tema] {
+    color-scheme: light;
+    --fundo: #ffffff;
+    --cartao: #ffffff;
+    --cartao-borda: #d8dee9;
+    --contorno: #6b7280;
+    --divisoria: #d8dee9;
+    --texto: #111625;
+    --texto-suave: #4b5263;
+    --destaque-texto: #23630b;
+    --rosa-texto: #a61146;
+    --ambar-texto: #7c4a00;
+    --ambar-fundo: #fef3c7;
+  }
+
+  .cabecalho,
+  .menu,
+  .nao-imprimir {
+    display: none !important;
+  }
+
+  .com-menu .conteudo-principal {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .relatorio {
+    display: block;
+    font-size: 0.875rem;
+  }
+
+  .relatorio > * {
+    margin-bottom: 14px;
+  }
+
+  .relatorio tr,
+  .relatorio .linha-detalhe {
+    break-inside: avoid;
+  }
+
+  .relatorio h3,
+  .relatorio h4,
+  .relatorio h5,
+  .relatorio h5 + p {
+    break-after: avoid;
+  }
+}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { calcularAluguel, ratearDespesas } from '../aluguel.ts'
-import { ROTULO_SITUACAO, salvarAluguelTotal, type Pessoa } from '../dados.ts'
+import { LANCAMENTOS_INTERROMPIDOS, ROTULO_SITUACAO, salvarAluguelTotal, type Pessoa } from '../dados.ts'
 import { useDadosCasa } from '../dadosCasa.ts'
 import { formatarData, formatarReais, lerReais } from '../formato.ts'
 import { AvisoDesatualizado, Icone } from '../Icone.tsx'
@@ -8,6 +8,7 @@ import type { AcoesLancar } from './Lancar.tsx'
 
 type Props = {
   eu: Pessoa
+  interrompido: boolean
   sinalAtualizacao: number
   aoAbrirAcao: (acao: keyof AcoesLancar) => void
   aoVerDespesas: () => void
@@ -25,6 +26,7 @@ const DURACAO_BARRA_MS = 900
 
 export function Inicio({
   eu,
+  interrompido,
   sinalAtualizacao,
   aoAbrirAcao,
   aoVerDespesas,
@@ -242,16 +244,20 @@ export function Inicio({
           ) : null}
         </div>
 
-        <div className="acoes-rapidas">
-          {ACOES.map(({ acao, rotulo, icone }) => (
-            <button key={acao} type="button" onClick={() => aoAbrirAcao(acao)}>
-              <span className="circulo">
-                <Icone nome={icone} />
-              </span>
-              {rotulo}
-            </button>
-          ))}
-        </div>
+        {interrompido ? (
+          <div className="alerta-aviso">{LANCAMENTOS_INTERROMPIDOS}</div>
+        ) : (
+          <div className="acoes-rapidas">
+            {ACOES.map(({ acao, rotulo, icone }) => (
+              <button key={acao} type="button" onClick={() => aoAbrirAcao(acao)}>
+                <span className="circulo">
+                  <Icone nome={icone} />
+                </span>
+                {rotulo}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="cartao pilha" data-testid="painel-aluguel">

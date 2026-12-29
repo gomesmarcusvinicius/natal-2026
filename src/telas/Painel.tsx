@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { calcularAluguel, ratearDespesas } from '../aluguel.ts'
+import { calcularAluguel, pagaAluguel, ratearDespesas } from '../aluguel.ts'
 import { Avatar } from '../avatares.tsx'
 import { type Pessoa } from '../dados.ts'
 import { useDadosCasa } from '../dadosCasa.ts'
@@ -122,7 +122,7 @@ export function Painel({ eu, sinalAtualizacao, aoSincronizarPendentes }: Props) 
 
   const textoCotaAluguel = !aluguelTotalCentavos
     ? 'Total não informado'
-    : !pessoa.pagante
+    : !pagaAluguel(pessoa)
       ? 'Não participa'
       : formatarReais(aluguel?.cotas.get(pessoa.id) ?? 0)
 

@@ -111,13 +111,13 @@ for (const caso of ['Lua;CeuAzul;Sim;Não','Lua;Rio;Talvez;Sim','Lua;Rio;Sim;N',
   })
 }
 
-it('importa Sim, Não e Próprias e limpa a marca ao mudar para Sim', async () => {
-  arquivos.csv = arquivos.csv.replace('Sol;Não', 'Sol;Próprias')
+it('importa Sim, Não e Despesas (não paga aluguel) e limpa a marca ao mudar para Sim', async () => {
+  arquivos.csv = arquivos.csv.replace('Sol;Não', 'Sol;Despesas')
   await rodar()
-  expect(pessoas.get('Céu Azul')).toMatchObject({ pagante: true, participa_das_proprias: false })
-  expect(pessoas.get('Flor')).toMatchObject({ pagante: false, participa_das_proprias: false })
-  expect(pessoas.get('Sol')).toMatchObject({ pagante: false, participa_das_proprias: true })
-  arquivos.csv = arquivos.csv.replace('Sol;Próprias', 'Sol;Sim')
+  expect(pessoas.get('Céu Azul')).toMatchObject({ pagante: true, isento_aluguel: false })
+  expect(pessoas.get('Flor')).toMatchObject({ pagante: false, isento_aluguel: false })
+  expect(pessoas.get('Sol')).toMatchObject({ pagante: true, isento_aluguel: true })
+  arquivos.csv = arquivos.csv.replace('Sol;Despesas', 'Sol;Sim')
   await rodar()
-  expect(pessoas.get('Sol')).toMatchObject({ pagante: true, participa_das_proprias: false })
+  expect(pessoas.get('Sol')).toMatchObject({ pagante: true, isento_aluguel: false })
 })

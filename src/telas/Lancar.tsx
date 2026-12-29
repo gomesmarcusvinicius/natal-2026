@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import {
+  LANCAMENTOS_INTERROMPIDOS,
   apagarComprovante,
   criarDespesa,
   enviarComprovante,
@@ -244,6 +245,7 @@ type Props = {
   authId: string
   eu: Pessoa
   pessoas: Pessoa[]
+  interrompido: boolean
   aoConcluirLancamento: () => void
 }
 
@@ -292,7 +294,7 @@ function BotaoEnviar({
   )
 }
 
-export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Props) {
+export function Lancar({ acoes, authId, eu, pessoas, interrompido, aoConcluirLancamento }: Props) {
   const [modo, setModo] = useState<Modo>('escolha')
   const [erroEscolha, setErroEscolha] = useState<string | null>(null)
   const [arquivoPendenteTentativa, setArquivoPendenteTentativa] = useState<File | null>(null)
@@ -681,6 +683,15 @@ export function Lancar({ acoes, authId, eu, pessoas, aoConcluirLancamento }: Pro
       />
     </>
   )
+
+  // Quem já estava preenchendo não perde o que digitou: o banco avisa ao enviar.
+  if (modo === 'escolha' && interrompido) {
+    return (
+      <div className="caixa-estado">
+        <p>{LANCAMENTOS_INTERROMPIDOS}</p>
+      </div>
+    )
+  }
 
   if (modo === 'escolha') {
     return (

@@ -51,3 +51,11 @@ test('rateia somente despesas aprovadas fora do aluguel', () => {
   expect(r.totalCentavos).toBe(100)
   expect(r.familias.find(f => f.familiaId === 'B')?.pagoCentavos).toBe(100)
 })
+
+test('quem é isento do aluguel fica fora dele, mas divide todas as despesas', () => {
+  const grupo = pessoas.map(p => (p.id === 'a' ? { ...p, isentoAluguel: true } : p))
+  const r = calcularAluguel(300, familias, grupo, [])!
+  expect(r.cotas).toEqual(new Map([['b', 150], ['c', 150]]))
+  const compra = { ...aluguel, categoria: 'alimentacao', valorCentavos: 300 } as const
+  expect(ratearDespesas(familias, grupo, [compra])!.cotas).toHaveLength(3)
+})

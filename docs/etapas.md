@@ -137,3 +137,10 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 ## Tarefa 5l: filtro de família em Despesas
 - Vale para "Por nota" e "Por item" e soma com o filtro de situação. A família é a de **quem pagou**, como no rateio, e não a de quem lançou.
 - Testes: 274 de 274 (190 + 84).
+
+## Tarefa 5m: fechamento (interromper lançamentos, isenção do aluguel e relatório)
+- **Interromper lançamentos:** botão do administrador em Aprovar. O banco recusa novas despesas dos outros (migração 0006); o administrador ainda lança, e quem já lançou ainda corrige o que está pendente ou recusado.
+- **Isenção do aluguel:** a pessoa marcada divide todas as despesas e fica fora só do aluguel. Substitui, para ela, a regra "só das próprias despesas" da tarefa 4b. Na lista de contas, o valor "Próprias" deu lugar a "Despesas"; uma lista antiga é recusada em vez de desfazer a regra.
+- **Relatório:** botão do administrador em Aprovar, com PDF pela impressão do navegador. Só entram despesas aprovadas; as pendentes aparecem como aviso.
+- Testes: 284 de 284 (195 + 89).
+- **Fragilidades conhecidas:** salvar em PDF não foi testado em celular de verdade. O "de acordo" é uma lista para assinar, não fica registrado no app.

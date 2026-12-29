@@ -5,7 +5,7 @@ type Gasto = Pick<Despesa, 'autorId' | 'pagoPorId' | 'valorCentavos' | 'data' | 
   itens?: ItemDespesa[] | null
 }
 
-const DIAS_DA_CASA = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']
+export const DIAS_DA_CASA = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']
 
 const somar = (lista: Gasto[]) => lista.reduce((soma, d) => soma + d.valorCentavos, 0)
 

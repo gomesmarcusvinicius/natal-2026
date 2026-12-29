@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { calcularAluguel, ratearDespesas, type AluguelFamilia } from '../aluguel.ts'
+import { calcularAluguel, pagaAluguel, ratearDespesas, type AluguelFamilia } from '../aluguel.ts'
 import {
   listarDespesas,
   listarFamilias,
@@ -166,7 +166,7 @@ export function Rateio({ sinalAtualizacao, aoSincronizarPendentes }: Props) {
     .filter(d => d.situacao === 'pendente' && d.categoria !== 'aluguel')
     .reduce((soma, d) => soma + d.valorCentavos, 0)
 
-  const totalPagantes = dados.pessoas.filter(p => p.pagante).length
+  const totalPagantes = dados.pessoas.filter(pagaAluguel).length
   const aluguel = calcularAluguel(
     dados.aluguelTotalCentavos,
     dados.familias,

@@ -43,6 +43,8 @@ export type Pessoa = {
   familiaId: string
   pagante: boolean
   participaDasProprias: boolean
+  /** Divide as despesas, mas não o aluguel. */
+  isentoAluguel: boolean
   admin: boolean
 }
 
@@ -145,6 +147,7 @@ type LinhaPessoa = {
   familia_id: string
   pagante: boolean
   participa_das_proprias?: boolean
+  isento_aluguel?: boolean
   admin: boolean
 }
 
@@ -174,6 +177,7 @@ function mapearPessoa(l: LinhaPessoa): Pessoa {
     familiaId: l.familia_id,
     pagante: l.pagante,
     participaDasProprias: Boolean(l.participa_das_proprias),
+    isentoAluguel: Boolean(l.isento_aluguel),
     admin: l.admin,
   }
 }
@@ -198,11 +202,13 @@ function mapearDespesa(l: LinhaDespesa): Despesa {
   }
 }
 
+type Configuracao = { aluguelTotalCentavos: number | null; lancamentosAbertos: boolean }
+
 type Memoria = {
   familias?: Familia[]
   pessoas?: Pessoa[]
   despesas?: Despesa[]
-  configuracao?: { aluguelTotalCentavos: number | null }
+  configuracao?: Configuracao
 }
 
 /**
@@ -392,6 +398,9 @@ export async function criarUrlsAvatares(pessoaIds: string[]): Promise<Map<string
   )
 }
 
+export const LANCAMENTOS_INTERROMPIDOS =
+  'O administrador interrompeu os lançamentos. Se faltou alguma despesa, fale com ele.'
+
 export async function criarDespesa(nova: NovaDespesa): Promise<void> {
   const { error } = await supabase.from('despesas').insert({
     id: nova.id,
@@ -419,6 +428,8 @@ export async function criarDespesa(nova: NovaDespesa): Promise<void> {
       })
       return
     }
+    // O banco recusa a inclusão quando o administrador interrompeu os lançamentos.
+    if (error.code === '42501') throw new Error(LANCAMENTOS_INTERROMPIDOS)
     throw new Error('Não foi possível salvar a despesa. Tente novamente.')
   }
 }
@@ -447,15 +458,29 @@ export async function atualizarDespesa(id: string, dados: AtualizacaoDespesa): P
   return mapearDespesa(data as LinhaDespesa)
 }
 
-export async function obterConfiguracao(): Promise<{ aluguelTotalCentavos: number | null }> {
+export async function obterConfiguracao(): Promise<Configuracao> {
   const destino = memoria
   const { data, error } = await supabase.from('configuracao').select('*').eq('id', true).single()
   if (error || !data) {
     throw new Error('Não foi possível carregar os dados do aluguel.')
   }
+  const linha = data as { aluguel_total_centavos: number | null; lancamentos_abertos?: boolean }
   return (destino.configuracao = {
-    aluguelTotalCentavos: (data as { aluguel_total_centavos: number | null }).aluguel_total_centavos,
+    aluguelTotalCentavos: linha.aluguel_total_centavos,
+    lancamentosAbertos: linha.lancamentos_abertos !== false,
   })
+}
+
+export async function salvarLancamentosAbertos(abertos: boolean): Promise<void> {
+  const { data, error } = await supabase
+    .from('configuracao')
+    .update({ lancamentos_abertos: abertos })
+    .eq('id', true)
+    .select('*')
+  memoria = { ...memoria, configuracao: undefined }
+  if (error || !data?.length) {
+    throw new Error('Não foi possível mudar os lançamentos. Tente novamente.')
+  }
 }
 
 export async function salvarAluguelTotal(aluguelTotalCentavos: number | null): Promise<number | null> {

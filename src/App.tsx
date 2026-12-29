@@ -22,8 +22,9 @@ import { Perfil } from './telas/Perfil.tsx'
 import { Avatar, ProvedorAvatares } from './avatares.tsx'
 import { Painel } from './telas/Painel.tsx'
 import { Rateio } from './telas/Rateio.tsx'
+import { Relatorio } from './telas/Relatorio.tsx'
 
-type Aba = 'inicio' | 'painel' | 'lancar' | 'despesas' | 'rateio' | 'aprovar' | 'perfil'
+type Aba = 'inicio' | 'painel' | 'lancar' | 'despesas' | 'rateio' | 'aprovar' | 'perfil' | 'relatorio'
 
 export function App() {
   const [verificandoSessao, setVerificandoSessao] = useState(true)
@@ -35,6 +36,7 @@ export function App() {
   const [despesaInicialId, setDespesaInicialId] = useState<string | null>(null)
   const [sinalAtualizacao, setSinalAtualizacao] = useState(0)
   const [qtdPendentes, setQtdPendentes] = useState(0)
+  const [lancamentosAbertos, setLancamentosAbertos] = useState(true)
   const acoesLancarRef = useRef<AcoesLancar>(null)
 
   useEffect(() => {
@@ -79,6 +81,9 @@ export function App() {
   }, [])
 
   const atualizarEmSegundoPlano = useCallback(async (authId: string) => {
+    obterConfiguracao()
+      .then(c => setLancamentosAbertos(c.lancamentosAbertos))
+      .catch(() => {})
     try {
       const lista = await listarPessoas()
       if (lista.some(p => p.authId === authId)) {
@@ -104,7 +109,9 @@ export function App() {
         listarPessoas(),
         listarFamilias().catch(ignorar),
         listarDespesas().catch(ignorar),
-        obterConfiguracao().catch(ignorar),
+        obterConfiguracao()
+          .then(c => setLancamentosAbertos(c.lancamentosAbertos))
+          .catch(ignorar),
       ])
       const pessoaAtual = lista.find(p => p.authId === authId)
       if (!pessoaAtual) {
@@ -164,7 +171,7 @@ export function App() {
   }
 
   const eu = pessoas.find(p => p.authId === sessao?.authId) ?? null
-  const abaEfetiva: Aba = aba === 'aprovar' && !eu?.admin ? 'inicio' : aba
+  const abaEfetiva: Aba = (aba === 'aprovar' || aba === 'relatorio') && !eu?.admin ? 'inicio' : aba
 
   useLayoutEffect(() => {
     if (!verificandoSessao && sessao) {
@@ -186,6 +193,7 @@ export function App() {
     return <Entrar aoEntrar={nova => setSessao(nova)} />
   }
 
+  const interrompido = !lancamentosAbertos && !eu?.admin
   const mostrarMenu = !carregandoPerfil && !erroPerfil && eu !== null
 
   function itemMenu(destino: Aba, rotulo: string, icone: ComponentProps<typeof Icone>['nome'], classe = '') {
@@ -292,6 +300,7 @@ export function App() {
               {abaEfetiva === 'inicio' && (
                 <Inicio
                   eu={eu}
+                  interrompido={interrompido}
                   sinalAtualizacao={sinalAtualizacao}
                   aoAbrirAcao={abrirAcaoRapida}
                   aoVerDespesas={() => irParaAba('despesas')}
@@ -315,6 +324,7 @@ export function App() {
                   authId={sessao.authId}
                   eu={eu}
                   pessoas={pessoas}
+                  interrompido={interrompido}
                   aoConcluirLancamento={() => {
                     setSinalAtualizacao(v => v + 1)
                     void atualizarEmSegundoPlano(sessao.authId)
@@ -349,7 +359,18 @@ export function App() {
                   eu={eu}
                   pessoas={pessoas}
                   sinalAtualizacao={sinalAtualizacao}
+                  lancamentosAbertos={lancamentosAbertos}
+                  aoMudarLancamentos={setLancamentosAbertos}
+                  aoGerarRelatorio={() => irParaAba('relatorio')}
                   aoSincronizarPendentes={setQtdPendentes}
+                />
+              )}
+
+              {abaEfetiva === 'relatorio' && (
+                <Relatorio
+                  sinalAtualizacao={sinalAtualizacao}
+                  aoSincronizarPendentes={setQtdPendentes}
+                  aoVoltar={() => irParaAba('aprovar')}
                 />
               )}
             </>
