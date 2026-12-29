@@ -5,9 +5,10 @@ import {
   listarDespesas,
   listarFamilias,
   listarPessoas,
-  obterConfiguracao,
+  obterFechamento,
   obterSessao,
   sairDaConta,
+  type Fechamento,
   type Pessoa,
   type Sessao,
 } from './dados.ts'
@@ -36,7 +37,11 @@ export function App() {
   const [despesaInicialId, setDespesaInicialId] = useState<string | null>(null)
   const [sinalAtualizacao, setSinalAtualizacao] = useState(0)
   const [qtdPendentes, setQtdPendentes] = useState(0)
-  const [lancamentosAbertos, setLancamentosAbertos] = useState(true)
+  const [fechamento, setFechamento] = useState<Fechamento>({
+    lancamentosAbertos: true,
+    aprovacaoPedidaEm: null,
+    assinaturas: [],
+  })
   const acoesLancarRef = useRef<AcoesLancar>(null)
 
   useEffect(() => {
@@ -80,10 +85,13 @@ export function App() {
     }
   }, [])
 
+  const atualizarFechamento = useCallback(async () => {
+    // Se falhar, vale o último estado conhecido: o banco confere de novo em cada ação.
+    await obterFechamento().then(setFechamento, () => {})
+  }, [])
+
   const atualizarEmSegundoPlano = useCallback(async (authId: string) => {
-    obterConfiguracao()
-      .then(c => setLancamentosAbertos(c.lancamentosAbertos))
-      .catch(() => {})
+    void atualizarFechamento()
     try {
       const lista = await listarPessoas()
       if (lista.some(p => p.authId === authId)) {
@@ -97,7 +105,7 @@ export function App() {
     } catch {
       // Mantém dados atuais sem interromper o que a pessoa está digitando
     }
-  }, [])
+  }, [atualizarFechamento])
 
   const carregarPerfil = useCallback(async (authId: string) => {
     setCarregandoPerfil(true)
@@ -109,9 +117,7 @@ export function App() {
         listarPessoas(),
         listarFamilias().catch(ignorar),
         listarDespesas().catch(ignorar),
-        obterConfiguracao()
-          .then(c => setLancamentosAbertos(c.lancamentosAbertos))
-          .catch(ignorar),
+        atualizarFechamento(),
       ])
       const pessoaAtual = lista.find(p => p.authId === authId)
       if (!pessoaAtual) {
@@ -127,7 +133,7 @@ export function App() {
     } finally {
       setCarregandoPerfil(false)
     }
-  }, [])
+  }, [atualizarFechamento])
 
   useEffect(() => {
     if (!sessao) return
@@ -171,7 +177,7 @@ export function App() {
   }
 
   const eu = pessoas.find(p => p.authId === sessao?.authId) ?? null
-  const abaEfetiva: Aba = (aba === 'aprovar' || aba === 'relatorio') && !eu?.admin ? 'inicio' : aba
+  const abaEfetiva: Aba = (aba === 'aprovar' || (aba === 'relatorio' && !fechamento.aprovacaoPedidaEm)) && !eu?.admin ? 'inicio' : aba
 
   useLayoutEffect(() => {
     if (!verificandoSessao && sessao) {
@@ -193,7 +199,9 @@ export function App() {
     return <Entrar aoEntrar={nova => setSessao(nova)} />
   }
 
-  const interrompido = !lancamentosAbertos && !eu?.admin
+  const interrompido = !fechamento.lancamentosAbertos && !eu?.admin
+  const minhaAssinatura = fechamento.assinaturas.find(a => a.pessoaId === eu?.id)
+  const faltaResponder = fechamento.aprovacaoPedidaEm !== null && eu?.pagante && !minhaAssinatura
   const mostrarMenu = !carregandoPerfil && !erroPerfil && eu !== null
 
   function itemMenu(destino: Aba, rotulo: string, icone: ComponentProps<typeof Icone>['nome'], classe = '') {
@@ -297,6 +305,19 @@ export function App() {
 
           {!carregandoPerfil && !erroPerfil && eu && (
             <>
+              {faltaResponder && abaEfetiva !== 'relatorio' && (
+                <div className="alerta-aviso pilha aviso-contas" role="status">
+                  <span>As contas estão prontas. Confira o relatório e diga se aprova.</span>
+                  <button
+                    type="button"
+                    className="botao botao-primario"
+                    onClick={() => irParaAba('relatorio')}
+                  >
+                    Conferir e responder
+                  </button>
+                </div>
+              )}
+
               {abaEfetiva === 'inicio' && (
                 <Inicio
                   eu={eu}
@@ -359,8 +380,8 @@ export function App() {
                   eu={eu}
                   pessoas={pessoas}
                   sinalAtualizacao={sinalAtualizacao}
-                  lancamentosAbertos={lancamentosAbertos}
-                  aoMudarLancamentos={setLancamentosAbertos}
+                  fechamento={fechamento}
+                  aoMudarFechamento={atualizarFechamento}
                   aoGerarRelatorio={() => irParaAba('relatorio')}
                   aoSincronizarPendentes={setQtdPendentes}
                 />
@@ -368,9 +389,12 @@ export function App() {
 
               {abaEfetiva === 'relatorio' && (
                 <Relatorio
+                  eu={eu}
+                  fechamento={fechamento}
+                  aoResponder={atualizarFechamento}
                   sinalAtualizacao={sinalAtualizacao}
                   aoSincronizarPendentes={setQtdPendentes}
-                  aoVoltar={() => irParaAba('aprovar')}
+                  aoVoltar={() => irParaAba(eu.admin ? 'aprovar' : 'inicio')}
                 />
               )}
             </>

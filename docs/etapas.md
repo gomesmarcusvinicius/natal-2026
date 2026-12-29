@@ -144,3 +144,10 @@ Cada etapa só entra aqui depois de revisada e testada pelo líder, sozinha e ju
 - **Relatório:** botão do administrador em Aprovar, com PDF pela impressão do navegador. Só entram despesas aprovadas; as pendentes aparecem como aviso.
 - Testes: 284 de 284 (195 + 89).
 - **Fragilidades conhecidas:** salvar em PDF não foi testado em celular de verdade. O "de acordo" é uma lista para assinar, não fica registrado no app.
+
+## Tarefa 5n: aprovação das contas com assinatura eletrônica
+- O administrador pede a aprovação em Aprovar, sem despesas pendentes; o pedido interrompe os lançamentos. Cada pagante vê um aviso no app, confere o relatório e aprova ou não (com motivo). O relatório mostra a resposta de cada um com data e hora do servidor.
+- **No banco (migração 0007):** cada pessoa só responde por si; aprovação dada não muda; ninguém grava a tabela por fora. Mudança em conta aprovada, no aluguel ou nas pessoas cancela a rodada, e é preciso pedir de novo.
+- O relatório deixou de mostrar "quem paga para quem". A tela Despesas passou a ir da data mais antiga à mais nova (dois testes que esperavam o contrário foram ajustados).
+- Testes: 293 de 293 (202 + 91).
+- **Fragilidade conhecida:** o aviso aparece dentro do app; não chega notificação com o app fechado.

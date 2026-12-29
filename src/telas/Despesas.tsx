@@ -75,9 +75,9 @@ function iconeSituacao(situacao: Situacao): string {
 }
 
 function compararPorDataComprovante(a: Despesa, b: Despesa): number {
-  if (a.data !== b.data) return a.data > b.data ? -1 : 1
-  if (a.criadaEm !== b.criadaEm) return a.criadaEm > b.criadaEm ? -1 : 1
-  return a.id > b.id ? -1 : a.id < b.id ? 1 : 0
+  if (a.data !== b.data) return a.data < b.data ? -1 : 1
+  if (a.criadaEm !== b.criadaEm) return a.criadaEm < b.criadaEm ? -1 : 1
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
 const IDS_CAMPOS_EDICAO: Record<CampoDespesaForm, string> = {

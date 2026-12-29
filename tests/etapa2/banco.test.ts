@@ -290,3 +290,70 @@ it('com lançamentos interrompidos só o administrador inclui, e quem já lanço
   await entrar(1)
   expect(await inserir()).toHaveLength(1)
 })
+
+const rodada = async () => (await sql('select aprovacao_pedida_em::text as r from configuracao'))[0]!.r as string | null
+const responder = (r: string | null, aprova: boolean, motivo = '') =>
+  sql(`select responder_contas('${r}',${aprova},'${motivo}')`)
+const recusado = async (acao: () => Promise<unknown>, erro: object) => {
+  await banco.exec('savepoint antes')
+  await expect(acao()).rejects.toMatchObject(erro)
+  await banco.exec('rollback to antes')
+}
+async function pedir() {
+  await inserir()
+  await entrar(2)
+  await editar(aprovar)
+  await sql('select pedir_aprovacao()')
+  return rodada()
+}
+
+it('só o administrador pede a aprovação, sem pendentes, e o pedido interrompe os lançamentos', async () => {
+  await inserir()
+  await recusado(() => sql('select pedir_aprovacao()'), {message:'Somente o administrador pede a aprovação'})
+  await entrar(2)
+  await recusado(() => sql('select pedir_aprovacao()'), {message:'Há despesas pendentes'})
+  await editar(aprovar)
+  await sql('select pedir_aprovacao()')
+  expect(await rodada()).not.toBeNull()
+  expect(await sql('select lancamentos_abertos from configuracao')).toEqual([{lancamentos_abertos:false}])
+})
+it('cada pagante assina por si; recusa exige motivo e pode virar aprovação, mas aprovação é final', async () => {
+  const r = await pedir()
+  await entrar(1)
+  await recusado(() => responder(r,false,' '), {code:'23514'})
+  await responder(r,false,'Falta o gelo')
+  expect(await sql('select pessoa_id,aprovou,motivo from assinaturas')).toEqual([{pessoa_id:id(11),aprovou:false,motivo:'Falta o gelo'}])
+  await responder(r,true)
+  expect(await sql('select aprovou,motivo from assinaturas')).toEqual([{aprovou:true,motivo:null}])
+  await recusado(() => responder(r,false,'Mudei'), {message:'Resposta não aceita'})
+  await entrar(3)
+  await recusado(() => responder(r,true), {message:'Resposta não aceita'})
+})
+it('ninguém grava ou apaga assinatura nem data do pedido por fora', async () => {
+  const r = await pedir()
+  await recusado(() => sql(`insert into assinaturas(pessoa_id,pedida_em,aprovou) values ('${id(11)}','${r}',true)`), {code:'42501'})
+  await recusado(() => sql('delete from assinaturas'), {code:'42501'})
+  await recusado(() => sql('update configuracao set aprovacao_pedida_em=now()'), {code:'42501'})
+  await entrar(4)
+  expect(await sql('select * from assinaturas')).toEqual([])
+  await recusado(() => responder(r,true), {message:'Resposta não aceita'})
+})
+it.each([['editar',"descricao='Outro'"],['recusar',recusa],['apagar','']])(
+  'mudança em conta aprovada encerra a rodada: %s', async (_nome, campos) => {
+    const r = await pedir()
+    await (campos ? editar(campos) : apagar())
+    expect(await rodada()).toBeNull()
+    await entrar(1)
+    await recusado(() => responder(r,true), {code:'P0002'})
+  })
+it('mudar o aluguel encerra a rodada; mexer nos lançamentos e em pendentes não', async () => {
+  await pedir()
+  await sql('update configuracao set lancamentos_abertos=true')
+  await entrar(1)
+  await sql(`insert into despesas (id,pago_por_id,valor_centavos,data,descricao,categoria,tipo_documento)
+    values ('${id(21)}','${id(11)}',100,'2026-12-24','Gelo','bebidas','sem_comprovante')`)
+  expect(await rodada()).not.toBeNull()
+  await entrar(2)
+  await sql('update configuracao set aluguel_total_centavos=5')
+  expect(await rodada()).toBeNull()
+})

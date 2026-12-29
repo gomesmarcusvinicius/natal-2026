@@ -40,6 +40,14 @@ export type ConfiguracaoLinha = {
   id: boolean
   aluguel_total_centavos: number | null
   lancamentos_abertos?: boolean
+  aprovacao_pedida_em?: string | null
+}
+export type AssinaturaLinha = {
+  pessoa_id: string
+  pedida_em: string
+  aprovou: boolean
+  motivo: string | null
+  respondida_em: string
 }
 export type LeituraResposta = {
   tipoDocumento: 'nota' | 'pix' | null
@@ -107,6 +115,7 @@ export async function instalarSupabaseFalso(page: Page) {
     { id: IDS.pessoaEnzo, auth_id: null, nome: 'Enzo Mar', familia_id: IDS.familiaMar, pagante: false, participa_das_proprias: false, admin: false },
   ]
   const despesas: DespesaLinha[] = []
+  const assinaturas: AssinaturaLinha[] = []
   const configuracao: ConfiguracaoLinha[] = [{ id: true, aluguel_total_centavos: null }]
 
   const contasPorEmail = new Map<string, { authId: string; email: string; codigo: string }>()
@@ -133,6 +142,7 @@ export async function instalarSupabaseFalso(page: Page) {
     familias,
     pessoas,
     despesas,
+    assinaturas,
     configuracao,
     arquivos,
     arquivosEnviados,
@@ -444,6 +454,29 @@ export async function instalarSupabaseFalso(page: Page) {
           return responderJson(route, 500, { message: 'Falha ao listar famílias' })
         }
         return responderTabela(route, filtrarLinhas(familias, url))
+      }
+
+      if (tabela === 'assinaturas' && metodo === 'GET') {
+        return responderTabela(route, filtrarLinhas(assinaturas, url))
+      }
+      if (tabela === 'rpc/pedir_aprovacao') {
+        if (!pessoa.admin || despesas.some(d => d.situacao === 'pendente')) {
+          return responderJson(route, 400, { code: 'P0001', message: 'Pedido recusado' })
+        }
+        Object.assign(configuracao[0]!, { aprovacao_pedida_em: '2026-12-29T23:00:00.123456+00:00', lancamentos_abertos: false })
+        return route.fulfill({ status: 204, headers: cabecalhosCors })
+      }
+      if (tabela === 'rpc/responder_contas') {
+        const r = JSON.parse(req.postData() ?? '{}') as { rodada: string; aprova: boolean; motivo_recusa: string | null }
+        if (r.rodada !== configuracao[0]!.aprovacao_pedida_em) {
+          return responderJson(route, 400, { code: 'P0002', message: 'As contas mudaram' })
+        }
+        const anterior = assinaturas.findIndex(a => a.pessoa_id === pessoa.id && a.pedida_em === r.rodada)
+        if (anterior >= 0) assinaturas.splice(anterior, 1)
+        assinaturas.push({
+          pessoa_id: pessoa.id, pedida_em: r.rodada, aprovou: r.aprova, motivo: r.motivo_recusa, respondida_em: '2026-12-29T23:45:00Z',
+        })
+        return route.fulfill({ status: 204, headers: cabecalhosCors })
       }
 
       if (tabela === 'configuracao') {

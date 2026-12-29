@@ -42,3 +42,11 @@ export function formatarData(iso: string): string {
   }
   return `${m[3]}/${m[2]}/${m[1]}`
 }
+
+/** Instante do banco no horário de Brasília: 29/12/2026 às 20:45. */
+export function formatarDataHora(iso: string): string {
+  const data = new Date(iso)
+  const fuso = { timeZone: 'America/Sao_Paulo' }
+  const hora = data.toLocaleTimeString('pt-BR', { ...fuso, hour: '2-digit', minute: '2-digit' })
+  return `${data.toLocaleDateString('pt-BR', { ...fuso, day: '2-digit', month: '2-digit', year: 'numeric' })} às ${hora}`
+}

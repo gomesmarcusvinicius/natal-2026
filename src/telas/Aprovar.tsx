@@ -4,15 +4,17 @@ import {
   dadosEmMemoria,
   listarDespesas,
   listarPessoas,
+  pedirAprovacaoContas,
   recusarDespesa,
   salvarLancamentosAbertos,
   ROTULO_SITUACAO,
   ROTULO_TIPO_DOCUMENTO,
   type Despesa,
+  type Fechamento,
   type Pessoa,
 } from '../dados.ts'
 import { saoParecidas } from '../duplicidade.ts'
-import { formatarData, formatarReais } from '../formato.ts'
+import { formatarData, formatarDataHora, formatarReais } from '../formato.ts'
 import { AvisoDesatualizado } from '../Icone.tsx'
 import { ItensDaNota } from '../EditorItens.tsx'
 import { rotuloCategorias } from '../itens.ts'
@@ -22,8 +24,8 @@ type Props = {
   eu: Pessoa
   pessoas: Pessoa[]
   sinalAtualizacao: number
-  lancamentosAbertos: boolean
-  aoMudarLancamentos: (abertos: boolean) => void
+  fechamento: Fechamento
+  aoMudarFechamento: () => Promise<void>
   aoGerarRelatorio: () => void
   aoSincronizarPendentes: (qtd: number) => void
 }
@@ -38,13 +40,14 @@ export function Aprovar({
   eu,
   pessoas,
   sinalAtualizacao,
-  lancamentosAbertos,
-  aoMudarLancamentos,
+  fechamento,
+  aoMudarFechamento,
   aoGerarRelatorio,
   aoSincronizarPendentes,
 }: Props) {
-  const [mudandoLancamentos, setMudandoLancamentos] = useState(false)
-  const [erroLancamentos, setErroLancamentos] = useState<string | null>(null)
+  const { lancamentosAbertos, aprovacaoPedidaEm, assinaturas } = fechamento
+  const [mudandoFechamento, setMudandoFechamento] = useState(false)
+  const [erroFechamento, setErroFechamento] = useState<string | null>(null)
   const [despesas, setDespesas] = useState<Despesa[]>(() => dadosEmMemoria().despesas ?? [])
   const [pessoasLista, setPessoasLista] = useState<Pessoa[]>(pessoas)
   const [carregado, setCarregado] = useState(() => dadosEmMemoria().despesas !== undefined)
@@ -137,18 +140,18 @@ export function Aprovar({
 
   if (!eu.admin) return null
 
-  async function alternarLancamentos() {
-    setMudandoLancamentos(true)
-    setErroLancamentos(null)
+  async function mudarFechamento(acao: () => Promise<void>) {
+    setMudandoFechamento(true)
+    setErroFechamento(null)
     try {
-      await salvarLancamentosAbertos(!lancamentosAbertos)
-      aoMudarLancamentos(!lancamentosAbertos)
+      await acao()
+      await aoMudarFechamento()
     } catch (falha) {
-      setErroLancamentos(
-        falha instanceof Error ? falha.message : 'Não foi possível mudar os lançamentos.',
+      setErroFechamento(
+        falha instanceof Error ? falha.message : 'Não foi possível concluir. Tente novamente.',
       )
     } finally {
-      setMudandoLancamentos(false)
+      setMudandoFechamento(false)
     }
   }
 
@@ -304,20 +307,43 @@ export function Aprovar({
             ? 'Lançamentos abertos: todos podem lançar despesas.'
             : 'Lançamentos interrompidos: só você pode lançar despesas.'}
         </p>
-        {erroLancamentos && (
+        <p className="nota-simples">
+          {aprovacaoPedidaEm
+            ? `Aprovação das contas pedida em ${formatarDataHora(aprovacaoPedidaEm)}: ${
+                assinaturas.filter(a => a.aprovou).length
+              } de ${pessoasLista.filter(p => p.pagante).length} aprovaram e ${
+                assinaturas.filter(a => !a.aprovou).length
+              } não aprovaram. Se uma conta aprovada mudar, as assinaturas são canceladas.`
+            : pendentes.length > 0
+              ? 'Para pedir a aprovação das contas, primeiro aprove ou recuse as despesas pendentes.'
+              : 'Ao pedir a aprovação das contas, todos os pagantes recebem um aviso no app e os lançamentos são interrompidos.'}
+        </p>
+        {erroFechamento && (
           <div role="alert" className="alerta-erro">
-            {erroLancamentos}
+            {erroFechamento}
           </div>
         )}
         <div className="pilha-botoes">
           <button
             type="button"
             className="botao botao-secundario"
-            onClick={() => void alternarLancamentos()}
-            disabled={mudandoLancamentos}
+            onClick={() =>
+              void mudarFechamento(() => salvarLancamentosAbertos(!lancamentosAbertos))
+            }
+            disabled={mudandoFechamento}
           >
             {lancamentosAbertos ? 'Interromper lançamentos' : 'Liberar lançamentos'}
           </button>
+          {!aprovacaoPedidaEm && (
+            <button
+              type="button"
+              className="botao botao-secundario"
+              onClick={() => void mudarFechamento(pedirAprovacaoContas)}
+              disabled={mudandoFechamento || pendentes.length > 0}
+            >
+              Pedir aprovação das contas
+            </button>
+          )}
           <button type="button" className="botao botao-secundario" onClick={aoGerarRelatorio}>
             Gerar relatório
           </button>

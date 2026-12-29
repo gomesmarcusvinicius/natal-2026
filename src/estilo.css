@@ -2040,3 +2040,7 @@ thead th {
     break-after: avoid;
   }
 }
+
+.aviso-contas {
+  margin-bottom: 14px;
+}

@@ -66,7 +66,7 @@ function criarDespesasIniciais(): DespesaLinha[] {
 }
 
 test.describe('Tela Despesas', () => {
-  test('lista do mais novo ao mais antigo, filtra por situação e trata estados vazio e erro com Tentar de novo', async ({ page }) => {
+  test('lista da data mais antiga à mais nova, filtra por situação e trata estados vazio e erro com Tentar de novo', async ({ page }) => {
     const sb = await instalarSupabaseFalso(page)
     sb.falharListarDespesas = true
 
@@ -81,16 +81,16 @@ test.describe('Tela Despesas', () => {
     await tentarDeNovo.click()
     await expect(page.getByText(/nenhuma despesa/i)).toBeVisible()
 
-    // Com despesas, ordena do mais novo para o mais antigo e filtra
+    // Com despesas, ordena por data, da mais antiga à mais nova, e filtra
     sb.despesas.push(...criarDespesasIniciais())
     await page.getByRole('button', { name: 'Lançar' }).click()
     await page.getByRole('button', { name: 'Despesas' }).click()
 
     const itens = page.locator('[data-testid="item-despesa"]')
     await expect(itens).toHaveCount(3)
-    await expect(itens.nth(0)).toContainText('Mais nova aprovada')
+    await expect(itens.nth(0)).toContainText('Mais antiga pendente')
     await expect(itens.nth(1)).toContainText('Intermediária recusada')
-    await expect(itens.nth(2)).toContainText('Mais antiga pendente')
+    await expect(itens.nth(2)).toContainText('Mais nova aprovada')
 
     await page.getByRole('button', { name: 'Pendentes' }).click()
     await expect(itens).toHaveCount(1)

@@ -202,7 +202,24 @@ function mapearDespesa(l: LinhaDespesa): Despesa {
   }
 }
 
-type Configuracao = { aluguelTotalCentavos: number | null; lancamentosAbertos: boolean }
+type Configuracao = {
+  aluguelTotalCentavos: number | null
+  lancamentosAbertos: boolean
+  aprovacaoPedidaEm: string | null
+}
+
+export type Assinatura = {
+  pessoaId: string
+  aprovou: boolean
+  motivo: string | null
+  respondidaEm: string
+}
+
+export type Fechamento = {
+  lancamentosAbertos: boolean
+  aprovacaoPedidaEm: string | null
+  assinaturas: Assinatura[]
+}
 
 type Memoria = {
   familias?: Familia[]
@@ -464,11 +481,52 @@ export async function obterConfiguracao(): Promise<Configuracao> {
   if (error || !data) {
     throw new Error('Não foi possível carregar os dados do aluguel.')
   }
-  const linha = data as { aluguel_total_centavos: number | null; lancamentos_abertos?: boolean }
+  const linha = data as { aluguel_total_centavos: number | null; lancamentos_abertos?: boolean; aprovacao_pedida_em?: string | null }
   return (destino.configuracao = {
     aluguelTotalCentavos: linha.aluguel_total_centavos,
     lancamentosAbertos: linha.lancamentos_abertos !== false,
+    aprovacaoPedidaEm: linha.aprovacao_pedida_em ?? null,
   })
+}
+
+export async function obterFechamento(): Promise<Fechamento> {
+  const { lancamentosAbertos, aprovacaoPedidaEm } = await obterConfiguracao()
+  if (!aprovacaoPedidaEm) return { lancamentosAbertos, aprovacaoPedidaEm, assinaturas: [] }
+  const { data, error } = await supabase
+    .from('assinaturas')
+    .select('*')
+    .eq('pedida_em', aprovacaoPedidaEm)
+  if (error || !data) throw new Error('Não foi possível carregar as assinaturas.')
+  const linhas = data as { pessoa_id: string; aprovou: boolean; motivo: string | null; respondida_em: string }[]
+  return {
+    lancamentosAbertos,
+    aprovacaoPedidaEm,
+    assinaturas: linhas.map(l => ({
+      pessoaId: l.pessoa_id,
+      aprovou: l.aprovou,
+      motivo: l.motivo,
+      respondidaEm: l.respondida_em,
+    })),
+  }
+}
+
+export async function pedirAprovacaoContas(): Promise<void> {
+  const { error } = await supabase.rpc('pedir_aprovacao')
+  if (error) {
+    throw new Error('Não foi possível pedir a aprovação. Confira se ainda há despesas pendentes.')
+  }
+}
+
+export async function responderContas(
+  rodada: string,
+  aprova: boolean,
+  motivo: string | null,
+): Promise<void> {
+  const { error } = await supabase.rpc('responder_contas', { rodada, aprova, motivo_recusa: motivo })
+  if (error?.code === 'P0002') {
+    throw new Error('As contas mudaram. Aguarde o administrador pedir a aprovação de novo.')
+  }
+  if (error) throw new Error('Não foi possível registrar sua resposta. Tente novamente.')
 }
 
 export async function salvarLancamentosAbertos(abertos: boolean): Promise<void> {

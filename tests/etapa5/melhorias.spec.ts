@@ -350,11 +350,11 @@ test.describe('Melhorias Etapa 5 (Blocos 1 a 6)', () => {
     await expect(ultimas.nth(0)).toContainText('Aprovado')
     await expect(ultimas.nth(1)).toContainText('Recusado')
 
-    // Em Despesas, ordena por data do comprovante (24/12 antes de 20/12)
+    // Em Despesas, ordena por data do comprovante (20/12 antes de 24/12)
     await abaMenu(page, 'Despesas').click()
     const itens = page.getByTestId('item-despesa')
-    await expect(itens.nth(0)).toContainText('Compra recente lançada primeiro')
-    await expect(itens.nth(1)).toContainText('Compra antiga lançada por último')
+    await expect(itens.nth(0)).toContainText('Compra antiga lançada por último')
+    await expect(itens.nth(1)).toContainText('Compra recente lançada primeiro')
 
     // Verifica ordem vertical das 3 linhas no item: linha 1 (data/cat/pagador) < linha 2 (valor + selo lado a lado) < linha 3 (descrição)
     const geometriaItem = await itens.nth(0).evaluate(el => {
@@ -374,12 +374,12 @@ test.describe('Melhorias Etapa 5 (Blocos 1 a 6)', () => {
     expect(geometriaItem.aoLado).toBe(true)
 
     // Editar data reordena a lista imediatamente
-    await itens.nth(1).click()
+    await itens.nth(0).click()
     await page.getByRole('button', { name: 'Editar' }).click()
     await page.getByLabel('Data').fill('2026-12-26')
     await page.getByRole('button', { name: 'Salvar' }).click()
     await page.getByRole('button', { name: 'Voltar para lista' }).click()
-    await expect(itens.nth(0)).toContainText('Compra antiga lançada por último')
+    await expect(itens.nth(1)).toContainText('Compra antiga lançada por último')
 
     // Filtros em grade 2x2 no celular: mesma largura e altura e um ícone SVG cada
     const medidasFiltros320 = await page.locator('.filtros .botao-filtro').evaluateAll(botoes =>

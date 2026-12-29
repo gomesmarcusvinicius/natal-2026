@@ -1,7 +1,13 @@
-import type { ReactNode } from 'react'
-import { ROTULO_TIPO_DOCUMENTO } from '../dados.ts'
+import { useState, type ReactNode } from 'react'
+import {
+  responderContas,
+  ROTULO_TIPO_DOCUMENTO,
+  type Assinatura,
+  type Fechamento,
+  type Pessoa,
+} from '../dados.ts'
 import { useDadosCasa } from '../dadosCasa.ts'
-import { formatarData, formatarReais } from '../formato.ts'
+import { formatarData, formatarDataHora, formatarReais } from '../formato.ts'
 import { AvisoDesatualizado, Icone } from '../Icone.tsx'
 import { formatarQuantidade } from '../itens.ts'
 import { DIAS_DA_CASA } from '../painel.ts'
@@ -11,6 +17,9 @@ import { dataHojeIso } from './Lancar.tsx'
 type Props = {
   sinalAtualizacao: number
   aoSincronizarPendentes: (qtd: number) => void
+  eu: Pessoa
+  fechamento: Fechamento
+  aoResponder: () => Promise<void>
   aoVoltar: () => void
 }
 
@@ -36,7 +45,130 @@ function Saldo({ centavos }: { centavos: number }) {
   )
 }
 
-export function Relatorio({ sinalAtualizacao, aoSincronizarPendentes, aoVoltar }: Props) {
+function ResponderContas({
+  rodada,
+  minha,
+  aoResponder,
+}: {
+  rodada: string
+  minha: Assinatura | undefined
+  aoResponder: () => Promise<void>
+}) {
+  const [recusando, setRecusando] = useState(false)
+  const [motivo, setMotivo] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+
+  async function responder(aprova: boolean) {
+    if (!aprova && !motivo.trim()) {
+      setErro('Escreva o que precisa ser corrigido.')
+      document.getElementById('motivo-contas')?.focus()
+      return
+    }
+    setEnviando(true)
+    setErro(null)
+    try {
+      await responderContas(rodada, aprova, aprova ? null : motivo.trim())
+      await aoResponder()
+      setRecusando(false)
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : 'Não foi possível registrar sua resposta.')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  if (minha?.aprovou) {
+    return (
+      <div className="cartao nao-imprimir" role="status">
+        Você aprovou as contas. Assinado eletronicamente em {formatarDataHora(minha.respondidaEm)}.
+      </div>
+    )
+  }
+
+  return (
+    <section className="cartao pilha nao-imprimir" data-testid="responder-contas">
+      <h3 className="titulo-secao">Sua resposta</h3>
+      <p>
+        {minha
+          ? 'Você não aprovou as contas. Se já foi resolvido, pode aprovar agora.'
+          : 'Ao aprovar, sua assinatura eletrônica entra no relatório com a data e a hora. Depois de aprovar, não dá para desfazer.'}
+      </p>
+      {recusando && (
+        <div className="campo">
+          <label htmlFor="motivo-contas">O que precisa ser corrigido?</label>
+          <textarea
+            id="motivo-contas"
+            rows={2}
+            maxLength={300}
+            value={motivo}
+            onChange={e => setMotivo(e.target.value)}
+            disabled={enviando}
+          />
+          <p className="nota-simples">Todos veem este texto no relatório.</p>
+        </div>
+      )}
+      {erro && (
+        <div role="alert" className="alerta-erro">
+          {erro}
+        </div>
+      )}
+      <div className="pilha-botoes">
+        {recusando ? (
+          <>
+            <button
+              type="button"
+              className="botao botao-perigo"
+              onClick={() => void responder(false)}
+              disabled={enviando}
+            >
+              Enviar resposta
+            </button>
+            <button
+              type="button"
+              className="botao botao-secundario"
+              onClick={() => setRecusando(false)}
+              disabled={enviando}
+            >
+              Cancelar
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="botao botao-primario"
+              onClick={() => void responder(true)}
+              disabled={enviando}
+            >
+              Aprovar contas
+            </button>
+            {!minha && (
+              <button
+                type="button"
+                className="botao botao-perigo"
+                onClick={() => setRecusando(true)}
+                disabled={enviando}
+              >
+                Não aprovar
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
+export function Relatorio({
+  eu,
+  fechamento,
+  sinalAtualizacao,
+  aoSincronizarPendentes,
+  aoResponder,
+  aoVoltar,
+}: Props) {
+  const pedidaEm = fechamento.aprovacaoPedidaEm
   const { dados, erro, recarregar } = useDadosCasa(sinalAtualizacao, aoSincronizarPendentes)
 
   if (!dados) {
@@ -279,44 +411,52 @@ export function Relatorio({ sinalAtualizacao, aoSincronizarPendentes, aoVoltar }
               ))}
             </tbody>
           </table>
-          {r.rateio.transferencias.length > 0 && (
-            <>
-              <h4>Quem paga para quem</h4>
-              <ul className="lista-frases">
-                {r.rateio.transferencias.map(t => (
-                  <li key={`${t.deFamiliaId}-${t.paraFamiliaId}`}>
-                    {nomesFamilia.get(t.deFamiliaId)} paga {formatarReais(t.valorCentavos)} para{' '}
-                    {nomesFamilia.get(t.paraFamiliaId)}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
         </section>
       )}
 
       <section className="cartao" data-testid="relatorio-acordo">
-        <h3 className="titulo-secao">6. De acordo</h3>
-        <p>Li os gastos acima e estou de acordo com os valores.</p>
-        <table aria-label="De acordo">
+        <h3 className="titulo-secao">6. Aprovação das contas</h3>
+        <p className="nota-simples">
+          {pedidaEm
+            ? `Aprovação pedida em ${formatarDataHora(pedidaEm)}. Horários de Brasília.`
+            : 'A aprovação das contas ainda não foi pedida.'}
+        </p>
+        <table aria-label="Aprovação das contas">
           <thead>
             <tr>
               <th scope="col">Nome</th>
-              <th scope="col">Assinatura e data</th>
+              <th scope="col">Situação</th>
             </tr>
           </thead>
           <tbody>
             {dados.pessoas
               .filter(p => p.pagante)
-              .map(p => (
-                <tr key={p.id}>
-                  <th scope="row">{p.nome}</th>
-                  <td />
-                </tr>
-              ))}
+              .map(p => {
+                const a = fechamento.assinaturas.find(x => x.pessoaId === p.id)
+                return (
+                  <tr key={p.id}>
+                    <th scope="row">{p.nome}</th>
+                    <td className={a && (a.aprovou ? 'texto-aprovada' : 'texto-recusada')}>
+                      {!a
+                        ? 'Aguardando resposta'
+                        : a.aprovou
+                          ? `Aprovado. Assinado eletronicamente em ${formatarDataHora(a.respondidaEm)}`
+                          : `Não aprovado em ${formatarDataHora(a.respondidaEm)}. Motivo: ${a.motivo}`}
+                    </td>
+                  </tr>
+                )
+              })}
           </tbody>
         </table>
       </section>
+
+      {pedidaEm && eu.pagante && !erro && (
+        <ResponderContas
+          rodada={pedidaEm}
+          minha={fechamento.assinaturas.find(a => a.pessoaId === eu.id)}
+          aoResponder={aoResponder}
+        />
+      )}
     </article>
   )
 }
